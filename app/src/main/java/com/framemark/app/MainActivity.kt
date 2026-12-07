@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -424,41 +425,44 @@ private fun NativeCameraPreview(
     val lifecycleOwner = LocalLifecycleOwner.current
     val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
 
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            PreviewView(viewContext).apply {
-                scaleType = PreviewView.ScaleType.FILL_CENTER
-                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                val previewView = this
-                cameraProviderFuture.addListener({
-                    val provider = cameraProviderFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
-                    val capture = ImageCapture.Builder()
-                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                        .build()
-                    try {
-                        provider.unbindAll()
-                        val camera = provider.bindToLifecycle(
-                            lifecycleOwner,
-                            CameraSelector.Builder().requireLensFacing(lensFacing).build(),
-                            preview,
-                            capture
-                        )
-                        onCameraReady(camera, capture)
-                    } catch (exception: Exception) {
-                        Toast.makeText(
-                            context,
-                            "Kamera tidak dapat dijalankan: ${exception.message}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }, ContextCompat.getMainExecutor(context))
+    // Force a fresh PreviewView and CameraX binding whenever the selected lens changes.
+    key(lensFacing) {
+        AndroidView(
+            modifier = modifier,
+            factory = { viewContext ->
+                PreviewView(viewContext).apply {
+                    scaleType = PreviewView.ScaleType.FILL_CENTER
+                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                    val previewView = this
+                    cameraProviderFuture.addListener({
+                        val provider = cameraProviderFuture.get()
+                        val preview = Preview.Builder().build().also {
+                            it.surfaceProvider = previewView.surfaceProvider
+                        }
+                        val capture = ImageCapture.Builder()
+                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                            .build()
+                        try {
+                            provider.unbindAll()
+                            val camera = provider.bindToLifecycle(
+                                lifecycleOwner,
+                                CameraSelector.Builder().requireLensFacing(lensFacing).build(),
+                                preview,
+                                capture
+                            )
+                            onCameraReady(camera, capture)
+                        } catch (exception: Exception) {
+                            Toast.makeText(
+                                context,
+                                "Kamera tidak dapat dijalankan: ${exception.message}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }, ContextCompat.getMainExecutor(context))
+                }
             }
-        }
-    )
+        )
+    }
     DisposableEffect(lifecycleOwner) {
         onDispose { }
     }
