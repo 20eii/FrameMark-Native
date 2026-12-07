@@ -82,19 +82,6 @@ private fun FrameMarkApp() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { hasCameraPermission = it }
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (granted) {
-            gpsStatus = "Izin lokasi diberikan. Mengambil GPS..."
-            requestCurrentLocation(context) { result ->
-                locationLine = result
-                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
-            }
-        } else gpsStatus = "Izin lokasi ditolak. Aktifkan izin lokasi untuk memakai GPS."
-    }
-
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         if (hasCameraPermission) {
             CameraHome()
@@ -135,6 +122,18 @@ private fun CameraHome() {
     var watermarkScale by remember { mutableFloatStateOf(1f) }
     var locationLine by remember { mutableStateOf("Lokasi belum diambil") }
     var gpsStatus by remember { mutableStateOf("Lokasi GPS belum diambil") }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            gpsStatus = "Izin lokasi diberikan. Mengambil GPS..."
+            requestCurrentLocation(context) { result ->
+                locationLine = result
+                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
+            }
+        } else gpsStatus = "Izin lokasi ditolak. Aktifkan izin lokasi untuk memakai GPS."
+    }
     var showDate by remember { mutableStateOf(true) }
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
