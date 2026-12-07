@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
@@ -105,6 +106,9 @@ private fun FrameMarkApp() {
 private fun CameraHome() {
     val context = LocalContext.current
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var activeCamera by remember { mutableStateOf<Camera?>(null) }
+    var zoomRatio by remember { mutableFloatStateOf(1f) }
+    var maxZoomRatio by remember { mutableFloatStateOf(1f) }
     var captureStatus by remember { mutableStateOf("Kamera siap") }
     var showEditor by remember { mutableStateOf(false) }
     var brand by remember { mutableStateOf("FRAMEMARK") }
@@ -136,6 +140,8 @@ private fun CameraHome() {
                 Button(onClick = {
                     lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                     imageCapture = null
+                    activeCamera = null
+                    zoomRatio = 1f
                 }) { Text("Balik Kamera") }
                 Button(onClick = { showEditor = !showEditor }) {
                     Text(if (showEditor) "Tutup Editor" else "Watermark")
@@ -152,7 +158,12 @@ private fun CameraHome() {
             NativeCameraPreview(
                 modifier = Modifier.fillMaxSize(),
                 lensFacing = lensFacing,
-                onImageCaptureReady = { imageCapture = it }
+                onCameraReady = { camera, capture ->
+                    activeCamera = camera
+                    imageCapture = capture
+                    maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                    zoomRatio = 1f
+                }
             )
             Text(
                 "LIVE",
@@ -184,6 +195,25 @@ private fun CameraHome() {
                         fontSize = 9.sp
                     )
                 }
+            }
+        }
+
+        if (activeCamera != null && maxZoomRatio > 1.01f) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
+                Slider(
+                    value = zoomRatio,
+                    onValueChange = { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    },
+                    valueRange = 1f..maxZoomRatio,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = {
+                    zoomRatio = 1f
+                    activeCamera?.cameraControl?.setZoomRatio(1f)
+                }) { Text("1×") }
             }
         }
 
@@ -388,7 +418,7 @@ private fun CameraHome() {
 private fun NativeCameraPreview(
     modifier: Modifier = Modifier,
     lensFacing: Int,
-    onImageCaptureReady: (ImageCapture) -> Unit
+    onCameraReady: (Camera, ImageCapture) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -417,7 +447,7 @@ private fun NativeCameraPreview(
                             preview,
                             capture
                         )
-                        onImageCaptureReady(capture)
+                        val camera = provider.bindToLifecycle(\n                            lifecycleOwner,\n                            CameraSelector.Builder().requireLensFacing(lensFacing).build(),\n                            preview,\n                            capture\n                        )\n                        onCameraReady(camera, capture)
                     } catch (exception: Exception) {
                         Toast.makeText(
                             context,
