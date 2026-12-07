@@ -441,13 +441,13 @@ private fun NativeCameraPreview(
                         .build()
                     try {
                         provider.unbindAll()
-                        provider.bindToLifecycle(
+                        val camera = provider.bindToLifecycle(
                             lifecycleOwner,
                             CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                             preview,
                             capture
                         )
-                        val camera = provider.bindToLifecycle(\n                            lifecycleOwner,\n                            CameraSelector.Builder().requireLensFacing(lensFacing).build(),\n                            preview,\n                            capture\n                        )\n                        onCameraReady(camera, capture)
+                        onCameraReady(camera, capture)
                     } catch (exception: Exception) {
                         Toast.makeText(
                             context,
