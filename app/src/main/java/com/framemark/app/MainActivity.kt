@@ -235,21 +235,54 @@ private fun CameraHome() {
                     onValueChange = { brand = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Nama brand") }
+                    label = { Text("Nama brand") },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = Color(0xFF80D8FF),
+                        unfocusedLabelColor = Color(0xFFB8BBC3),
+                        cursorColor = Color(0xFF80D8FF),
+                        focusedBorderColor = Color(0xFF80D8FF),
+                        unfocusedBorderColor = Color(0xFF687080),
+                        focusedContainerColor = Color(0xFF242832),
+                        unfocusedContainerColor = Color(0xFF242832)
+                    )
                 )
                 OutlinedTextField(
                     value = caption,
                     onValueChange = { caption = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Keterangan") }
+                    label = { Text("Keterangan") },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = Color(0xFF80D8FF),
+                        unfocusedLabelColor = Color(0xFFB8BBC3),
+                        cursorColor = Color(0xFF80D8FF),
+                        focusedBorderColor = Color(0xFF80D8FF),
+                        unfocusedBorderColor = Color(0xFF687080),
+                        focusedContainerColor = Color(0xFF242832),
+                        unfocusedContainerColor = Color(0xFF242832)
+                    )
                 )
                 OutlinedTextField(
                     value = locationLine,
                     onValueChange = { locationLine = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Baris lokasi (manual sementara)") }
+                    label = { Text("Baris lokasi (manual sementara)") },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedLabelColor = Color(0xFF80D8FF),
+                        unfocusedLabelColor = Color(0xFFB8BBC3),
+                        cursorColor = Color(0xFF80D8FF),
+                        focusedBorderColor = Color(0xFF80D8FF),
+                        unfocusedBorderColor = Color(0xFF687080),
+                        focusedContainerColor = Color(0xFF242832),
+                        unfocusedContainerColor = Color(0xFF242832)
+                    )
                 )
                 Text("Ukuran watermark: ${(watermarkScale * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
                 Slider(
@@ -332,11 +365,13 @@ private fun CameraHome() {
                                         color = watermarkColor.toArgb()
                                         textSize = titleSize
                                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                                        setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
                                     }
                                     val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                                         color = watermarkColor.toArgb()
                                         textSize = bodySize
                                         typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                                        setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
                                     }
                                     val textWidths = lines.mapIndexed { index, line ->
                                         (if (index == 0) titlePaint else bodyPaint).measureText(line)
