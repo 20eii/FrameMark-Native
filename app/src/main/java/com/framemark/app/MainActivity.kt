@@ -114,6 +114,8 @@ private fun CameraHome() {
     var watermarkScale by remember { mutableFloatStateOf(1f) }
     var locationLine by remember { mutableStateOf("Lokasi akan ditambahkan") }
     var showDate by remember { mutableStateOf(true) }
+    var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
+    var flashEnabled by remember { mutableStateOf(false) }
 
     Column(
         Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
@@ -127,8 +129,17 @@ private fun CameraHome() {
                 Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
                 Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
             }
-            Button(onClick = { showEditor = !showEditor }) {
-                Text(if (showEditor) "Tutup Editor" else "Watermark")
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { flashEnabled = !flashEnabled }) {
+                    Text(if (flashEnabled) "Flash ON" else "Flash OFF")
+                }
+                Button(onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                    imageCapture = null
+                }) { Text("Balik Kamera") }
+                Button(onClick = { showEditor = !showEditor }) {
+                    Text(if (showEditor) "Tutup Editor" else "Watermark")
+                }
             }
         }
 
@@ -140,6 +151,7 @@ private fun CameraHome() {
         ) {
             NativeCameraPreview(
                 modifier = Modifier.fillMaxSize(),
+                lensFacing = lensFacing,
                 onImageCaptureReady = { imageCapture = it }
             )
             Text(
@@ -237,6 +249,7 @@ private fun CameraHome() {
             enabled = imageCapture != null,
             onClick = {
                 val capture = imageCapture ?: return@Button
+                capture.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
                 val stamp = System.currentTimeMillis()
                 val timeLabel = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(stamp))
                 val fileName = "FrameMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(stamp)) + ".jpg"
@@ -374,6 +387,7 @@ private fun CameraHome() {
 @Composable
 private fun NativeCameraPreview(
     modifier: Modifier = Modifier,
+    lensFacing: Int,
     onImageCaptureReady: (ImageCapture) -> Unit
 ) {
     val context = LocalContext.current
@@ -399,7 +413,7 @@ private fun NativeCameraPreview(
                         provider.unbindAll()
                         provider.bindToLifecycle(
                             lifecycleOwner,
-                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                             preview,
                             capture
                         )
