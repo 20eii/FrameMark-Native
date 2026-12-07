@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -236,26 +237,125 @@ private fun CameraHome() {
             enabled = imageCapture != null,
             onClick = {
                 val capture = imageCapture ?: return@Button
-                val fileName = "FrameMark_" +
-                    SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(System.currentTimeMillis()) + ".jpg"
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                    put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/FrameMark")
-                }
-                val options = ImageCapture.OutputFileOptions.Builder(
-                    context.contentResolver,
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    values
-                ).build()
+                val stamp = System.currentTimeMillis()
+                val timeLabel = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(stamp))
+                val fileName = "FrameMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(stamp)) + ".jpg"
+                val tempFile = java.io.File(context.cacheDir, "framemark_capture_$stamp.jpg")
+                val tempOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
                 captureStatus = "Mengambil foto..."
-                capture.takePicture(options, ContextCompat.getMainExecutor(context),
+                capture.takePicture(tempOptions, ContextCompat.getMainExecutor(context),
                     object : ImageCapture.OnImageSavedCallback {
                         override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                            captureStatus = "Foto tersimpan di Pictures/FrameMark"
-                            Toast.makeText(context, "Foto berhasil disimpan", Toast.LENGTH_SHORT).show()
+                            captureStatus = "Memproses watermark..."
+                            Thread {
+                                var savedUri: android.net.Uri? = null
+                                try {
+                                    val source = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
+                                        ?: throw IllegalStateException("Foto kamera tidak dapat dibaca")
+                                    val exif = androidx.exifinterface.media.ExifInterface(tempFile.absolutePath)
+                                    val orientation = exif.getAttributeInt(
+                                        androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                                    )
+                                    val rotation = when (orientation) {
+                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                                        else -> 0f
+                                    }
+                                    val upright = if (rotation != 0f) {
+                                        val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
+                                        android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+                                            .also { if (it !== source) source.recycle() }
+                                    } else source
+
+                                    val finalBitmap = upright.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                        ?: throw IllegalStateException("Gagal menyiapkan foto")
+                                    upright.recycle()
+                                    val canvas = android.graphics.Canvas(finalBitmap)
+                                    val densityScale = finalBitmap.width / 1080f
+                                    val pad = 22f * densityScale
+                                    val titleSize = 34f * densityScale * watermarkScale
+                                    val bodySize = 21f * densityScale * watermarkScale
+                                    val lines = mutableListOf(
+                                        brand.ifBlank { "FRAMEMARK" },
+                                        caption,
+                                        locationLine
+                                    ).filter { it.isNotBlank() }.toMutableList()
+                                    if (showDate) lines.add(timeLabel)
+
+                                    val titlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = watermarkColor.toArgb()
+                                        textSize = titleSize
+                                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                                    }
+                                    val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = watermarkColor.toArgb()
+                                        textSize = bodySize
+                                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                                    }
+                                    val textWidths = lines.mapIndexed { index, line ->
+                                        (if (index == 0) titlePaint else bodyPaint).measureText(line)
+                                    }
+                                    val blockWidth = (textWidths.maxOrNull() ?: 0f) + pad * 2
+                                    val lineHeights = lines.mapIndexed { index, _ ->
+                                        if (index == 0) titleSize * 1.25f else bodySize * 1.45f
+                                    }
+                                    val blockHeight = lineHeights.sum() + pad * 2
+                                    val left = pad * 1.4f
+                                    val bottom = finalBitmap.height - pad * 1.4f
+                                    val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                        color = android.graphics.Color.argb((150 * watermarkAlpha).toInt(), 10, 11, 13)
+                                    }
+                                    canvas.drawRoundRect(
+                                        left, bottom - blockHeight, left + blockWidth, bottom,
+                                        18f * densityScale, 18f * densityScale, bgPaint
+                                    )
+                                    var baseline = bottom - pad
+                                    lines.forEachIndexed { index, line ->
+                                        val paint = if (index == 0) titlePaint else bodyPaint
+                                        canvas.drawText(line, left + pad, baseline - (lineHeights[index] - paint.textSize) / 2f, paint)
+                                        baseline -= lineHeights[index]
+                                    }
+
+                                    val values = ContentValues().apply {
+                                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/FrameMark")
+                                            put(MediaStore.Images.Media.IS_PENDING, 1)
+                                        }
+                                    }
+                                    savedUri = context.contentResolver.insert(
+                                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                                    ) ?: throw IllegalStateException("Tidak dapat membuat file di galeri")
+                                    context.contentResolver.openOutputStream(savedUri!!)?.use { stream ->
+                                        if (!finalBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, stream)) {
+                                            throw IllegalStateException("Gagal menyimpan JPEG")
+                                        }
+                                    } ?: throw IllegalStateException("Tidak dapat membuka file galeri")
+                                    finalBitmap.recycle()
+                                    if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                        val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                                        context.contentResolver.update(savedUri!!, ready, null, null)
+                                    }
+                                    android.os.Handler(context.mainLooper).post {
+                                        captureStatus = "Foto + watermark tersimpan di Pictures/FrameMark"
+                                        Toast.makeText(context, "Foto berhasil disimpan dengan watermark", Toast.LENGTH_LONG).show()
+                                    }
+                                } catch (error: Exception) {
+                                    savedUri?.let { context.contentResolver.delete(it, null, null) }
+                                    android.os.Handler(context.mainLooper).post {
+                                        captureStatus = "Gagal memproses foto: ${error.message ?: "kesalahan"}"
+                                        Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
+                                    }
+                                } finally {
+                                    tempFile.delete()
+                                }
+                            }.start()
                         }
                         override fun onError(exception: ImageCaptureException) {
+                            tempFile.delete()
                             captureStatus = "Gagal mengambil foto: ${exception.message ?: "kesalahan kamera"}"
                             Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
                         }
@@ -264,7 +364,7 @@ private fun CameraHome() {
             }
         ) { Text("AMBIL FOTO") }
         Text(
-            "Catatan: watermark saat ini tampil sebagai pratinjau layar. Tahap berikutnya akan menanam watermark ke file foto.",
+            "Watermark akan disatukan ke file JPEG sebelum disimpan ke galeri.",
             color = Color(0xFF858D99),
             fontSize = 10.sp
         )
