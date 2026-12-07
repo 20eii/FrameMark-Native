@@ -316,8 +316,16 @@ private fun CameraHome() {
                         if (fine || coarse) {
                             gpsStatus = "Mengambil lokasi..."
                             requestCurrentLocation(context) { result ->
-                                locationLine = result
-                                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
+                                if (result.startsWith("GPS:")) {
+                                    gpsStatus = "GPS didapat. Mencari nama wilayah..."
+                                    resolveLocationLabel(context, result) { label ->
+                                        locationLine = label
+                                        gpsStatus = if (label == result) "Koordinat didapat; nama wilayah tidak tersedia" else "Lokasi wilayah berhasil diperbarui"
+                                    }
+                                } else {
+                                    locationLine = result
+                                    gpsStatus = result
+                                }
                             }
                         } else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     }) { Text("AMBIL GPS") }
@@ -487,6 +495,40 @@ private fun CameraHome() {
             fontSize = 10.sp
         )
     }
+}
+
+private fun resolveLocationLabel(
+    context: android.content.Context,
+    gpsResult: String,
+    onResult: (String) -> Unit
+) {
+    val match = Regex("""GPS:\\s*(-?\\d+(?:\\.\\d+)?),\\s*(-?\\d+(?:\\.\\d+)?)""").find(gpsResult)
+    if (match == null) { onResult(gpsResult); return }
+    val latitude = match.groupValues[1].toDoubleOrNull()
+    val longitude = match.groupValues[2].toDoubleOrNull()
+    if (latitude == null || longitude == null || !android.location.Geocoder.isPresent()) {
+        onResult(gpsResult)
+        return
+    }
+    Thread {
+        val label = try {
+            val geocoder = android.location.Geocoder(context, Locale("id", "ID"))
+            @Suppress("DEPRECATION")
+            val address = geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
+            if (address == null) gpsResult else {
+                val village = address.subLocality ?: address.locality
+                val district = address.subAdminArea
+                val regency = address.locality?.takeIf { it != village } ?: address.adminArea
+                val province = address.adminArea
+                val parts = listOf(village, district, regency, province)
+                    .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                if (parts.isEmpty()) gpsResult else parts.joinToString(", ")
+            }
+        } catch (_: Exception) {
+            gpsResult
+        }
+        android.os.Handler(context.mainLooper).post { onResult(label) }
+    }.start()
 }
 
 private fun requestCurrentLocation(context: android.content.Context, onResult: (String) -> Unit) {
