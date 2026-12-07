@@ -259,35 +259,34 @@ private fun NativeCameraPreview(
             PreviewView(viewContext).apply {
                 scaleType = PreviewView.ScaleType.FILL_CENTER
                 implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                val previewView = this
+                val mainExecutor = ContextCompat.getMainExecutor(context)
+                cameraProviderFuture.addListener({
+                    val cameraProvider = cameraProviderFuture.get()
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = previewView.surfaceProvider
+                    }
+                    val capture = ImageCapture.Builder()
+                        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                        .build()
+                    try {
+                        cameraProvider.unbindAll()
+                        cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview,
+                            capture
+                        )
+                        onImageCaptureReady(capture)
+                    } catch (exception: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Kamera tidak dapat dijalankan: ${exception.message}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }, mainExecutor)
             }
-        },
-        update = { previewView ->
-            val mainExecutor = ContextCompat.getMainExecutor(context)
-            cameraProviderFuture.addListener({
-                val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .build()
-                try {
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        capture
-                    )
-                    onImageCaptureReady(capture)
-                } catch (exception: Exception) {
-                    Toast.makeText(
-                        context,
-                        "Kamera tidak dapat dijalankan: ${exception.message}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            }, mainExecutor)
         }
     )
 
