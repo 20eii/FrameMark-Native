@@ -510,7 +510,7 @@ private fun resolveLocationLabel(
     gpsResult: String,
     onResult: (String) -> Unit
 ) {
-    val match = Regex("""GPS:\\s*(-?\\d+(?:\\.\\d+)?),\\s*(-?\\d+(?:\\.\\d+)?)""").find(gpsResult)
+    val match = Regex("""GPS:\s*(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)""").find(gpsResult)
     if (match == null) { onResult(gpsResult); return }
     val latitude = match.groupValues[1].toDoubleOrNull()
     val longitude = match.groupValues[2].toDoubleOrNull()
