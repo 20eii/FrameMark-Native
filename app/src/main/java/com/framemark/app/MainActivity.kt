@@ -3,6 +3,10 @@ package com.framemark.app
 import android.Manifest
 import android.content.ContentValues
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Looper
 import android.os.Bundle
 import android.provider.MediaStore
 import android.widget.Toast
@@ -78,6 +82,18 @@ private fun FrameMarkApp() {
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { hasCameraPermission = it }
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val granted = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true || grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) {
+            gpsStatus = "Izin lokasi diberikan. Mengambil GPS..."
+            requestCurrentLocation(context) { result ->
+                locationLine = result
+                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
+            }
+        } else gpsStatus = "Izin lokasi ditolak. Aktifkan izin lokasi untuk memakai GPS."
+    }
 
     Surface(Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         if (hasCameraPermission) {
@@ -117,7 +133,8 @@ private fun CameraHome() {
     var watermarkColor by remember { mutableStateOf(Color.White) }
     var watermarkAlpha by remember { mutableFloatStateOf(0.92f) }
     var watermarkScale by remember { mutableFloatStateOf(1f) }
-    var locationLine by remember { mutableStateOf("Lokasi akan ditambahkan") }
+    var locationLine by remember { mutableStateOf("Lokasi belum diambil") }
+    var gpsStatus by remember { mutableStateOf("Lokasi GPS belum diambil") }
     var showDate by remember { mutableStateOf(true) }
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
@@ -280,7 +297,7 @@ private fun CameraHome() {
                     onValueChange = { locationLine = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Baris lokasi (manual sementara)") },
+                    label = { Text("Lokasi GPS (bisa diedit)") },
                     colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
@@ -293,6 +310,20 @@ private fun CameraHome() {
                         unfocusedContainerColor = Color(0xFF242832)
                     )
                 )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                        if (fine || coarse) {
+                            gpsStatus = "Mengambil lokasi..."
+                            requestCurrentLocation(context) { result ->
+                                locationLine = result
+                                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
+                            }
+                        } else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                    }) { Text("AMBIL GPS") }
+                    Text(gpsStatus, color = Color(0xFFB8BBC3), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                }
                 Text("Ukuran watermark: ${(watermarkScale * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
                 Slider(
                     value = watermarkScale,
@@ -456,6 +487,40 @@ private fun CameraHome() {
             color = Color(0xFF858D99),
             fontSize = 10.sp
         )
+    }
+}
+
+private fun requestCurrentLocation(context: android.content.Context, onResult: (String) -> Unit) {
+    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    if (!fine && !coarse) { onResult("Izin lokasi belum diberikan"); return }
+    val manager = context.getSystemService(android.content.Context.LOCATION_SERVICE) as LocationManager
+    val providers = buildList {
+        if (fine && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) add(LocationManager.GPS_PROVIDER)
+        if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) add(LocationManager.NETWORK_PROVIDER)
+    }
+    if (providers.isEmpty()) { onResult("GPS/lokasi perangkat tidak aktif. Aktifkan Lokasi lalu coba lagi."); return }
+    var delivered = false
+    val listener = object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+            if (delivered) return
+            delivered = true
+            manager.removeUpdates(this)
+            onResult("GPS: %.6f, %.6f".format(Locale.US, location.latitude, location.longitude))
+        }
+    }
+    try {
+        val cached = providers.mapNotNull { p -> try { manager.getLastKnownLocation(p) } catch (_: SecurityException) { null } }.maxByOrNull { it.time }
+        if (cached != null && System.currentTimeMillis() - cached.time < 120_000L) {
+            onResult("GPS: %.6f, %.6f".format(Locale.US, cached.latitude, cached.longitude)); return
+        }
+        providers.forEach { manager.requestSingleUpdate(it, listener, Looper.getMainLooper()) }
+        android.os.Handler(Looper.getMainLooper()).postDelayed({
+            if (!delivered) { delivered = true; manager.removeUpdates(listener); onResult("Lokasi belum ditemukan. Pastikan GPS aktif dan coba di area terbuka.") }
+        }, 20_000L)
+    } catch (error: Exception) {
+        manager.removeUpdates(listener)
+        onResult("Gagal mengambil lokasi: ${error.message ?: "kesalahan lokasi"}")
     }
 }
 
