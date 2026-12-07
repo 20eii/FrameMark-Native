@@ -229,7 +229,16 @@ private fun CameraHome() {
                     .padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("EDITOR WATERMARK", color = Color.White, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("EDITOR WATERMARK", color = Color.White, fontWeight = FontWeight.Bold)
+                    Button(onClick = { showEditor = false }) {
+                        Text("TUTUP ✕")
+                    }
+                }
                 OutlinedTextField(
                     value = brand,
                     onValueChange = { brand = it },
