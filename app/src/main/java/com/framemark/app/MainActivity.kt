@@ -129,8 +129,16 @@ private fun CameraHome() {
         if (granted) {
             gpsStatus = "Izin lokasi diberikan. Mengambil GPS..."
             requestCurrentLocation(context) { result ->
-                locationLine = result
-                gpsStatus = if (result.startsWith("GPS:")) "Lokasi berhasil diperbarui" else result
+                if (result.startsWith("GPS:")) {
+                    gpsStatus = "GPS didapat. Mencari nama wilayah..."
+                    resolveLocationLabel(context, result) { label ->
+                        locationLine = label
+                        gpsStatus = if (label == result) "Koordinat didapat; nama wilayah tidak tersedia" else "Lokasi wilayah berhasil diperbarui"
+                    }
+                } else {
+                    locationLine = result
+                    gpsStatus = result
+                }
             }
         } else gpsStatus = "Izin lokasi ditolak. Aktifkan izin lokasi untuk memakai GPS."
     }
