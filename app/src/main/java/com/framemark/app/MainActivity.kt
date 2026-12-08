@@ -273,30 +273,13 @@ private fun CameraHome() {
         Column(
             Modifier.fillMaxSize().background(Color(0xFF08090B))
         ) {
-            // Prototype V3.7: fixed 60dp header, edge-to-edge camera stage,
-            // dedicated 58dp zoom strip, then the capture controls.
+            // V3.7: the header is intentionally minimal; camera tools live in the control area.
             Row(
                 Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("FRAME", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    Text("MARK", color = Color(0xFFF6C331), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
-                    CameraToolButton(if (flashEnabled) "⚡" else "ϟ", "Flash", selected = flashEnabled, onClick = { flashEnabled = !flashEnabled })
-                    CameraToolButton("▦", "Grid", selected = gridEnabled, onClick = { gridEnabled = !gridEnabled })
-                    CameraToolButton("⟳", "Balik kamera", onClick = {
-                        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-                        imageCapture = null
-                        videoCapture = null
-                        activeCamera = null
-                        zoomRatio = 1f
-                    })
-                    CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
-                }
+                Text("FRAME", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("MARK", color = Color(0xFFF6C331), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
             }
 
             Box(
@@ -369,52 +352,65 @@ private fun CameraHome() {
                 }
             }
 
+            // V3.7 zoom control: one centered glass capsule, tap cycles native camera presets.
             Row(
-                Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF090A0C))
-                    .padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF090A0C)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center
             ) {
-                if (activeCamera != null && maxZoomRatio > 1.01f) {
+                Box(
+                    Modifier
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(Color(0x44FFFFFF), Color(0x18FFFFFF))
+                            ),
+                            RoundedCornerShape(24.dp)
+                        )
+                        .clickable {
+                            val presets = listOf(1f, 2f, 3f).filter { it <= maxZoomRatio + 0.01f }
+                            val current = presets.indexOfFirst { kotlin.math.abs(it - zoomRatio) < 0.12f }
+                            val next = presets[(current + 1).coerceAtLeast(0) % presets.size]
+                            zoomRatio = next
+                            activeCamera?.cameraControl?.setZoomRatio(next)
+                        }
+                        .padding(horizontal = 20.dp, vertical = 10.dp)
+                ) {
                     Text(
-                        "${"%.1f".format(Locale.US, zoomRatio)}×",
+                        "${"%.1f".format(Locale.US, zoomRatio)}×  ⌄",
                         color = Color(0xFFF6C331),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(end = 8.dp)
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
-                    Slider(
-                        value = zoomRatio,
-                        onValueChange = { value ->
-                            zoomRatio = value
-                            activeCamera?.cameraControl?.setZoomRatio(value)
-                        },
-                        valueRange = 1f..maxZoomRatio,
-                        modifier = Modifier.weight(1f)
-                    )
-                    CameraZoomPreset("1×", zoomRatio, 1f, maxZoomRatio) { value ->
-                        zoomRatio = value
-                        activeCamera?.cameraControl?.setZoomRatio(value)
-                    }
-                    if (maxZoomRatio >= 2f) CameraZoomPreset("2×", zoomRatio, 2f, maxZoomRatio) { value ->
-                        zoomRatio = value
-                        activeCamera?.cameraControl?.setZoomRatio(value)
-                    }
-                    if (maxZoomRatio >= 3f) CameraZoomPreset("3×", zoomRatio, 3f, maxZoomRatio) { value ->
-                        zoomRatio = value
-                        activeCamera?.cameraControl?.setZoomRatio(value)
-                    }
-                } else {
-                    Text("1×", color = Color(0xFFF6C331), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
 
-            Text(
-                captureStatus,
-                color = Color(0xFFB8BBC3),
-                fontSize = 10.sp,
-                modifier = Modifier.fillMaxWidth().background(Color(0xFF08090B)).padding(horizontal = 18.dp, vertical = 4.dp)
-            )
+            // Secondary native tools remain available without crowding the prototype's wordmark header.
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF090A0C)).padding(horizontal = 16.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
+                CameraToolButton(if (flashEnabled) "⚡" else "ϟ", "Flash", selected = flashEnabled, onClick = { flashEnabled = !flashEnabled })
+                CameraToolButton("▦", "Grid", selected = gridEnabled, onClick = { gridEnabled = !gridEnabled })
+                CameraToolButton("⟳", "Balik kamera", onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                    imageCapture = null
+                    videoCapture = null
+                    activeCamera = null
+                    zoomRatio = 1f
+                })
+                CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
+            }
+
+            if (captureStatus != "Kamera siap") {
+                Text(
+                    captureStatus,
+                    color = Color(0xFFB8BBC3),
+                    fontSize = 10.sp,
+                    modifier = Modifier.fillMaxWidth().background(Color(0xFF08090B)).padding(horizontal = 18.dp, vertical = 4.dp)
+                )
+            }
 
             if (showEditor) {
                 Column(
@@ -533,12 +529,42 @@ private fun CameraHome() {
                 Spacer(Modifier.height(8.dp))
             }
     
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" }) {
-                    Text(if (cameraMode == "FOTO") "● FOTO" else "FOTO")
-                }
-                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" }) {
-                    Text(if (cameraMode == "VIDEO") "● VIDEO" else "VIDEO")
+            // Liquid-glass segmented PHOTO / VIDEO selector from the HTML prototype.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Row(
+                    Modifier
+                        .background(Color(0x22FFFFFF), RoundedCornerShape(30.dp))
+                        .padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf("FOTO", "VIDEO").forEach { mode ->
+                        val selected = cameraMode == mode
+                        Box(
+                            Modifier
+                                .background(
+                                    if (selected) androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color(0x55FFFFFF), Color(0x22FFFFFF))
+                                    ) else androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color.Transparent, Color.Transparent)
+                                    ),
+                                    RoundedCornerShape(25.dp)
+                                )
+                                .clickable(enabled = activeRecording == null) { cameraMode = mode }
+                                .padding(horizontal = 26.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                mode,
+                                color = if (selected) Color(0xFFF6C331) else Color(0xFFC5C6CA),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.sp
+                            )
+                        }
+                    }
                 }
             }
 
