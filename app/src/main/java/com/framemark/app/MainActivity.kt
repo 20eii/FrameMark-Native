@@ -32,6 +32,16 @@ import androidx.camera.video.Recording
 import androidx.camera.video.VideoCapture
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.OverlayEffect
+import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -238,7 +248,7 @@ private fun CameraHome() {
     ) { granted ->
         val recorder = videoCapture
         if (granted && recorder != null) {
-            startFrameMarkRecording(context, recorder, true) { recording ->
+            startFrameMarkRecording(context, recorder, true, brand, caption, locationLine, watermarkColor.toArgb(), watermarkAlpha, watermarkScale, showDate) { recording ->
                 activeRecording = recording
                 captureStatus = "Merekam video..."
             }
@@ -975,6 +985,13 @@ private fun startFrameMarkRecording(
     context: Context,
     videoCapture: VideoCapture<Recorder>,
     withAudio: Boolean,
+    brand: String,
+    caption: String,
+    locationLine: String,
+    watermarkColor: Int,
+    watermarkAlpha: Float,
+    watermarkScale: Float,
+    showDate: Boolean,
     onStarted: (Recording) -> Unit
 ) {
     val stamp = System.currentTimeMillis()
@@ -1012,9 +1029,21 @@ private fun startFrameMarkRecording(
                     } else {
                         android.widget.Toast.makeText(
                             context,
-                            "Video tersimpan di Movies/FrameMark",
-                            Toast.LENGTH_LONG
+                            "Video selesai. Menanam watermark...",
+                            Toast.LENGTH_SHORT
                         ).show()
+                        applyFrameMarkVideoWatermark(
+                            context = context,
+                            sourceUri = event.outputResults.outputUri,
+                            fileName = fileName,
+                            brand = brand,
+                            caption = caption,
+                            locationLine = locationLine,
+                            watermarkColor = watermarkColor,
+                            watermarkAlpha = watermarkAlpha,
+                            watermarkScale = watermarkScale,
+                            showDate = showDate
+                        )
                     }
                 }
             }
@@ -1022,5 +1051,125 @@ private fun startFrameMarkRecording(
         onStarted(recording)
     } catch (error: Exception) {
         Toast.makeText(context, "Tidak dapat memulai video: ${error.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private fun applyFrameMarkVideoWatermark(
+    context: Context,
+    sourceUri: Uri,
+    fileName: String,
+    brand: String,
+    caption: String,
+    locationLine: String,
+    watermarkColor: Int,
+    watermarkAlpha: Float,
+    watermarkScale: Float,
+    showDate: Boolean
+) {
+    val outputFile = java.io.File(context.cacheDir, "wm_${System.currentTimeMillis()}.mp4")
+    val overlayBitmap = try {
+        val bitmap = android.graphics.Bitmap.createBitmap(1000, 260, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val scale = watermarkScale.coerceIn(0.65f, 1.6f)
+        val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = watermarkColor
+            alpha = (watermarkAlpha.coerceIn(0.2f, 1f) * 255).toInt()
+            textSize = 48f * scale
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+            setShadowLayer(3f, 1f, 2f, android.graphics.Color.BLACK)
+        }
+        val detailPaint = android.graphics.Paint(textPaint).apply {
+            textSize = 29f * scale
+            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+        }
+        val dateLine = if (showDate) SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date()) else ""
+        val lines = listOf(brand.ifBlank { "FRAMEMARK" }, caption, locationLine, dateLine).filter { it.isNotBlank() }
+        val maxWidth = lines.maxOfOrNull { line ->
+            val p = if (line == lines.firstOrNull()) textPaint else detailPaint
+            p.measureText(line)
+        } ?: 500f
+        val panelWidth = (maxWidth + 64f).coerceIn(360f, 960f)
+        val panelHeight = if (lines.size > 2) 220f else 160f
+        val panelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.argb(150, 10, 11, 13)
+        }
+        canvas.drawRoundRect(0f, 0f, panelWidth, panelHeight, 28f, 28f, panelPaint)
+        var y = 62f
+        lines.forEachIndexed { index, line ->
+            val paint = if (index == 0) textPaint else detailPaint
+            canvas.drawText(line.take(90), 28f, y, paint)
+            y += if (index == 0) 52f else 40f
+        }
+        bitmap
+    } catch (error: Exception) {
+        context.contentResolver.delete(sourceUri, null, null)
+        Toast.makeText(context, "Gagal menyiapkan watermark video: ${error.message}", Toast.LENGTH_LONG).show()
+        return
+    }
+
+    val overlaySettings = StaticOverlaySettings.Builder()
+        .setOverlayFrameAnchor(-1f, -1f)
+        .setBackgroundFrameAnchor(-0.96f, -0.94f)
+        .build()
+    val overlay = BitmapOverlay.createStaticBitmapOverlay(overlayBitmap, overlaySettings)
+    val overlayEffect = OverlayEffect(listOf(overlay))
+    val editedItem = EditedMediaItem.Builder(MediaItem.fromUri(sourceUri))
+        .setEffects(Effects(emptyList(), listOf(overlayEffect)))
+        .build()
+    val transformer = Transformer.Builder(context)
+        .setVideoMimeType(MimeTypes.VIDEO_H264)
+        .addListener(object : Transformer.Listener {
+            override fun onCompleted(composition: Composition, result: ExportResult) {
+                try {
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/FrameMark")
+                            put(MediaStore.Video.Media.IS_PENDING, 1)
+                        }
+                    }
+                    val destination = context.contentResolver.insert(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values
+                    ) ?: throw IllegalStateException("Tidak dapat membuat video hasil")
+                    try {
+                        context.contentResolver.openInputStream(Uri.fromFile(outputFile))?.use { input ->
+                            context.contentResolver.openOutputStream(destination)?.use { output ->
+                                input.copyTo(output)
+                            } ?: throw IllegalStateException("Tidak dapat menulis video hasil")
+                        } ?: throw IllegalStateException("File hasil watermark tidak ditemukan")
+                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                            val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+                            context.contentResolver.update(destination, ready, null, null)
+                        }
+                        context.contentResolver.delete(sourceUri, null, null)
+                        Toast.makeText(context, "Video + watermark tersimpan di Movies/FrameMark", Toast.LENGTH_LONG).show()
+                    } catch (error: Exception) {
+                        context.contentResolver.delete(destination, null, null)
+                        throw error
+                    }
+                } catch (error: Exception) {
+                    Toast.makeText(context, "Watermark gagal disimpan: ${error.message}", Toast.LENGTH_LONG).show()
+                } finally {
+                    outputFile.delete()
+                    overlayBitmap.recycle()
+                }
+            }
+
+            override fun onError(composition: Composition, result: ExportResult, exception: androidx.media3.transformer.ExportException) {
+                outputFile.delete()
+                overlayBitmap.recycle()
+                Toast.makeText(context, "Gagal menanam watermark video: ${exception.message}", Toast.LENGTH_LONG).show()
+            }
+        })
+        .build()
+    try {
+        transformer.start(editedItem, outputFile.absolutePath)
+    } catch (error: Exception) {
+        outputFile.delete()
+        overlayBitmap.recycle()
+        Toast.makeText(context, "Tidak dapat memproses watermark video: ${error.message}", Toast.LENGTH_LONG).show()
     }
 }
