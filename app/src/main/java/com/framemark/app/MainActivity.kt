@@ -271,16 +271,18 @@ private fun CameraHome() {
         GalleryScreen(onBack = { showGallery = false })
     } else {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF08090B)).padding(horizontal = 14.dp, vertical = 10.dp)
+            Modifier.fillMaxSize().background(Color(0xFF08090B))
         ) {
+            // Prototype V3.7: fixed 60dp header, edge-to-edge camera stage,
+            // dedicated 58dp zoom strip, then the capture controls.
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("FRAMEMARK", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                    Text("CAMERA", color = Color(0xFF858A93), fontSize = 9.sp, letterSpacing = 2.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("FRAME", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    Text("MARK", color = Color(0xFFF6C331), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
@@ -296,12 +298,10 @@ private fun CameraHome() {
                     CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
                 }
             }
-    
-            Spacer(Modifier.height(12.dp))
-    
+
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .background(Color(0xFF202329), RoundedCornerShape(22.dp))
+                    .background(Color(0xFF17191D))
             ) {
                 NativeCameraPreview(
                     modifier = Modifier.fillMaxSize(),
@@ -325,42 +325,64 @@ private fun CameraHome() {
                         }
                     }
                 }
-                Text(
-                    "LIVE",
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
-                        .background(Color(0xAA111318), CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-                Column(
-                    Modifier.align(Alignment.BottomStart).padding(16.dp)
-                        .alpha(watermarkAlpha)
-                        .background(Color(0x990A0B0D), RoundedCornerShape(12.dp))
-                        .padding(12.dp)
+                Row(
+                    Modifier.align(Alignment.TopStart).padding(15.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        brand.ifBlank { "FRAMEMARK" },
+                        "LIVE CAMERA",
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.sp,
+                        modifier = Modifier.background(Color(0x8808090B), CircleShape).padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                    Text(
+                        SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date()),
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        modifier = Modifier.background(Color(0x8808090B), CircleShape).padding(horizontal = 10.dp, vertical = 7.dp)
+                    )
+                }
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                        .alpha(watermarkAlpha)
+                ) {
+                    Text(
+                        brand.ifBlank { "SHOT ON FRAMEMARK" },
                         color = watermarkColor,
                         fontSize = (14 * watermarkScale).sp,
-                        fontWeight = FontWeight.ExtraBold
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.5.sp
                     )
-                    Text(caption, color = watermarkColor, fontSize = 10.sp)
-                    Text(locationLine, color = watermarkColor, fontSize = 9.sp)
                     if (showDate) {
                         Text(
-                            SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID"))
-                                .format(Date()),
+                            SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date()),
                             color = watermarkColor,
-                            fontSize = 9.sp
+                            fontSize = (34 * watermarkScale).sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = (36 * watermarkScale).sp
                         )
                     }
+                    Text(caption, color = watermarkColor, fontSize = 10.sp)
+                    Text(locationLine, color = watermarkColor, fontSize = 9.sp)
                 }
             }
-    
-            if (activeCamera != null && maxZoomRatio > 1.01f) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
+
+            Row(
+                Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF090A0C))
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                if (activeCamera != null && maxZoomRatio > 1.01f) {
+                    Text(
+                        "${"%.1f".format(Locale.US, zoomRatio)}×",
+                        color = Color(0xFFF6C331),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                     Slider(
                         value = zoomRatio,
                         onValueChange = { value ->
@@ -382,13 +404,18 @@ private fun CameraHome() {
                         zoomRatio = value
                         activeCamera?.cameraControl?.setZoomRatio(value)
                     }
+                } else {
+                    Text("1×", color = Color(0xFFF6C331), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
-    
-            Spacer(Modifier.height(10.dp))
-            Text(captureStatus, color = Color(0xFFB8BBC3), fontSize = 11.sp)
-            Spacer(Modifier.height(10.dp))
-    
+
+            Text(
+                captureStatus,
+                color = Color(0xFFB8BBC3),
+                fontSize = 10.sp,
+                modifier = Modifier.fillMaxWidth().background(Color(0xFF08090B)).padding(horizontal = 18.dp, vertical = 4.dp)
+            )
+
             if (showEditor) {
                 Column(
                     Modifier.fillMaxWidth()
