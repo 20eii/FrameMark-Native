@@ -1270,8 +1270,8 @@ private fun ZoomArcDial(
             .background(Color(0xE6090A0C), RoundedCornerShape(topStart = 100.dp, topEnd = 100.dp))
             .pointerInput(safeMax) {
                 detectDragGestures(
-                    onDragStart = { updateFromX(it.x, size.width) },
-                    onDrag = { change, _ -> updateFromX(change.position.x, size.width) }
+                    onDragStart = { updateFromX(it.x, size.width.toFloat()) },
+                    onDrag = { change, _ -> updateFromX(change.position.x, size.width.toFloat()) }
                 )
             }
             .clickable { }
