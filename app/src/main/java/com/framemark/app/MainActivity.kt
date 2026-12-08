@@ -43,6 +43,7 @@ import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -245,6 +246,12 @@ private fun CameraHome() {
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var gridEnabled by remember { mutableStateOf(true) }
+    LaunchedEffect(activeCamera, cameraMode, flashEnabled) {
+        // Use the torch continuously for video; still photos use ImageCapture flash mode.
+        activeCamera?.cameraControl?.enableTorch(cameraMode == "VIDEO" && flashEnabled)
+    }
+
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -263,7 +270,7 @@ private fun CameraHome() {
         GalleryScreen(onBack = { showGallery = false })
     } else {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
+            Modifier.fillMaxSize().background(Color(0xFF08090B)).padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -271,24 +278,21 @@ private fun CameraHome() {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column {
-                    Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
+                    Text("FRAMEMARK", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                    Text("CAMERA", color = Color(0xFF858A93), fontSize = 9.sp, letterSpacing = 2.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { showGallery = true }) { Text("Galeri") }
-                    Button(onClick = { flashEnabled = !flashEnabled }) {
-                        Text(if (flashEnabled) "Flash ON" else "Flash OFF")
-                    }
-                    Button(onClick = {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
+                    CameraToolButton(if (flashEnabled) "⚡" else "ϟ", "Flash", selected = flashEnabled, onClick = { flashEnabled = !flashEnabled })
+                    CameraToolButton("▦", "Grid", selected = gridEnabled, onClick = { gridEnabled = !gridEnabled })
+                    CameraToolButton("⟳", "Balik kamera", onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         imageCapture = null
                         videoCapture = null
                         activeCamera = null
                         zoomRatio = 1f
-                    }) { Text("Balik Kamera") }
-                    Button(onClick = { showEditor = !showEditor }) {
-                        Text(if (showEditor) "Tutup Editor" else "Watermark")
-                    }
+                    })
+                    CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
                 }
             }
     
@@ -309,6 +313,17 @@ private fun CameraHome() {
                         zoomRatio = 1f
                     }
                 )
+                if (gridEnabled) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val thirdW = size.width / 3f
+                        val thirdH = size.height / 3f
+                        val gridColor = Color.White.copy(alpha = 0.30f)
+                        for (i in 1..2) {
+                            drawLine(gridColor, androidx.compose.ui.geometry.Offset(thirdW * i, 0f), androidx.compose.ui.geometry.Offset(thirdW * i, size.height), strokeWidth = 1.dp.toPx())
+                            drawLine(gridColor, androidx.compose.ui.geometry.Offset(0f, thirdH * i), androidx.compose.ui.geometry.Offset(size.width, thirdH * i), strokeWidth = 1.dp.toPx())
+                        }
+                    }
+                }
                 Text(
                     "LIVE",
                     color = Color.White,
@@ -354,10 +369,18 @@ private fun CameraHome() {
                         valueRange = 1f..maxZoomRatio,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(onClick = {
-                        zoomRatio = 1f
-                        activeCamera?.cameraControl?.setZoomRatio(1f)
-                    }) { Text("1×") }
+                    CameraZoomPreset("1×", zoomRatio, 1f, maxZoomRatio) { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    }
+                    if (maxZoomRatio >= 2f) CameraZoomPreset("2×", zoomRatio, 2f, maxZoomRatio) { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    }
+                    if (maxZoomRatio >= 3f) CameraZoomPreset("3×", zoomRatio, 3f, maxZoomRatio) { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    }
                 }
             }
     
@@ -667,6 +690,46 @@ private fun CameraHome() {
     }
 }
 
+
+@Composable
+private fun CameraToolButton(
+    symbol: String,
+    description: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier.size(38.dp)
+            .background(
+                if (selected) Color(0xFF4B4522) else Color(0x1FFFFFFF),
+                CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(symbol, color = if (selected) Color(0xFFEAD64B) else Color.White, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun CameraZoomPreset(
+    label: String,
+    current: Float,
+    target: Float,
+    maximum: Float,
+    onSelect: (Float) -> Unit
+) {
+    val active = kotlin.math.abs(current - target) < 0.12f
+    Box(
+        modifier = Modifier.padding(start = 3.dp).background(
+            if (active) Color(0xFF4A4528) else Color(0x1FFFFFFF),
+            CircleShape
+        ).clickable { onSelect(target.coerceIn(1f, maximum)) }.padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = if (active) Color(0xFFEAD64B) else Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+}
 
 private data class FrameMarkMedia(val uri: Uri, val name: String, val isVideo: Boolean)
 
