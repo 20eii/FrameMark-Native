@@ -658,7 +658,7 @@ private fun CameraHome() {
                     }
                 ) { Text(if (activeRecording != null) "■ STOP VIDEO" else "● MULAI REKAM") }
                 Text(
-                    "Video disimpan ke Movies/FrameMark. Watermark permanen pada video akan ditambahkan pada tahap berikutnya.",
+                    "Video disimpan ke Movies/FrameMark. Watermark permanen diproses otomatis setelah rekaman selesai.",
                     color = Color(0xFF858D99),
                     fontSize = 10.sp
                 )
