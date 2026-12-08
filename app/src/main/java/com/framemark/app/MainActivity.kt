@@ -644,7 +644,7 @@ private fun CameraHome() {
                             ) == PackageManager.PERMISSION_GRANTED
                             if (hasAudio) {
                                 videoCapture?.let { recorder ->
-                                    startFrameMarkRecording(context, recorder, true) { recording ->
+                                    startFrameMarkRecording(context, recorder, true, brand, caption, locationLine, watermarkColor.toArgb(), watermarkAlpha, watermarkScale, showDate) { recording ->
                                         activeRecording = recording
                                         captureStatus = "Merekam video..."
                                     }
