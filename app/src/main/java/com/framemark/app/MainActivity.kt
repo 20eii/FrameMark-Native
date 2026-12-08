@@ -47,6 +47,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -81,6 +83,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -271,7 +274,7 @@ private fun CameraHome() {
         GalleryScreen(onBack = { showGallery = false })
     } else {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF08090B))
+            Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFF08090B))
         ) {
             // V3.7: the header is intentionally minimal; camera tools live in the control area.
             Row(
@@ -570,7 +573,15 @@ private fun CameraHome() {
 
             if (cameraMode == "FOTO") {
             Button(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.size(68.dp).clip(CircleShape),
+                shape = CircleShape,
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = Color.White,
+                    contentColor = Color(0xFF151619),
+                    disabledContainerColor = Color(0xFF55575B),
+                    disabledContentColor = Color(0xFF222326)
+                ),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                 enabled = imageCapture != null && activeRecording == null,
                 onClick = {
                     val capture = imageCapture ?: return@Button
@@ -702,7 +713,7 @@ private fun CameraHome() {
                         }
                     )
                 }
-            ) { Text("AMBIL FOTO") }
+            ) { Text("●", fontSize = 25.sp) }
             Text(
                 "Watermark akan disatukan ke file JPEG sebelum disimpan ke galeri.",
                 color = Color(0xFF858D99),
@@ -893,32 +904,127 @@ private fun GalleryScreen(onBack: () -> Unit) {
         filter == "SEMUA" || (filter == "FOTO" && !it.isVideo) || (filter == "VIDEO" && it.isVideo)
     }
 
-    Column(Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text("GALERI FRAMEMARK", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${media.count { !it.isVideo }} foto • ${media.count { it.isVideo }} video", color = Color(0xFF9299A5), fontSize = 11.sp)
+    Column(
+        Modifier.fillMaxSize()
+            .background(Color(0xFFF8F8FA))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Galeri FrameMark", color = Color(0xFF202126), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                Text("${media.count { !it.isVideo }} foto • ${media.count { it.isVideo }} video", color = Color(0xFF858991), fontSize = 11.sp)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { refresh++ }) { Text("Muat ulang") }
-                Button(onClick = onBack) { Text("TUTUP ✕") }
-            }
+            Text(
+                "↻ Perbarui",
+                color = Color(0xFF4C5159),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFFEEF0F2))
+                    .clickable { refresh++ }
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
+            Spacer(Modifier.size(7.dp))
+            Text(
+                "Tutup ×",
+                color = Color(0xFF4C5159),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFFEEF0F2))
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            )
         }
+
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             listOf("SEMUA", "FOTO", "VIDEO").forEach { tab ->
-                Button(onClick = { filter = tab }) {
-                    Text(if (filter == tab) "✓ $tab" else tab)
+                val active = filter == tab
+                Text(
+                    tab,
+                    color = if (active) Color.White else Color(0xFF555A62),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(if (active) Color(0xFF282B30) else Color(0xFFEEF0F2))
+                        .clickable { filter = tab; selected = null }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            Text("${visibleMedia.size} item", color = Color(0xFF858991), fontSize = 10.sp)
+        }
+
+        selected?.let { item ->
+            Spacer(Modifier.height(12.dp))
+            Box(
+                Modifier.fillMaxWidth().height(220.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF17191D)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (item.isVideo) {
+                    VideoThumbnail(item.uri)
+                } else {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize(),
+                        factory = { ctx -> ImageView(ctx).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setBackgroundColor(AndroidColor.BLACK)
+                        } },
+                        update = { it.setImageURI(item.uri) }
+                    )
                 }
             }
+            Text(item.name, color = Color(0xFF30343A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 7.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Tutup pratinjau",
+                    color = Color(0xFF4C5159),
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFFEEF0F2)).clickable { selected = null }
+                        .padding(11.dp)
+                )
+                Text(
+                    "Hapus item",
+                    color = Color(0xFFD63D4D),
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(9.dp))
+                        .background(Color(0xFFFCEDEF)).clickable { deleteTarget = item }
+                        .padding(11.dp)
+                )
+            }
         }
-        Spacer(Modifier.height(8.dp))
+
+        Spacer(Modifier.height(12.dp))
         when {
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Memuat galeri...", color = Color.White) }
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Memuat koleksi…", color = Color(0xFF858991), fontSize = 13.sp)
+            }
             visibleMedia.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (filter == "VIDEO") "Belum ada video FrameMark" else if (filter == "FOTO") "Belum ada foto FrameMark" else "Belum ada media FrameMark", color = Color.White, fontSize = 17.sp)
-                    Text("Foto dan video FrameMark akan muncul di sini.", color = Color(0xFF9299A5), fontSize = 12.sp)
+                    Text("▧", color = Color(0xFF9DA2AA), fontSize = 34.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (filter == "VIDEO") "Belum ada video FrameMark" else if (filter == "FOTO") "Belum ada foto FrameMark" else "Belum ada media FrameMark",
+                        color = Color(0xFF454A52), fontSize = 15.sp, fontWeight = FontWeight.Bold
+                    )
+                    Text("Foto dan video yang disimpan akan muncul di sini.", color = Color(0xFF858991), fontSize = 11.sp)
                 }
             }
             else -> LazyVerticalGrid(
@@ -929,62 +1035,39 @@ private fun GalleryScreen(onBack: () -> Unit) {
             ) {
                 items(visibleMedia, key = { it.uri.toString() }) { item ->
                     Column(
-                        Modifier.background(Color(0xFF202329), RoundedCornerShape(10.dp))
-                            .clickable { selected = item }.padding(5.dp)
+                        Modifier.clip(RoundedCornerShape(10.dp))
+                            .background(Color.White)
+                            .clickable { selected = item }
+                            .padding(4.dp)
                     ) {
-                        if (item.isVideo) {
-                            VideoThumbnail(item.uri)
-                        } else {
-                            AndroidView(
-                                modifier = Modifier.fillMaxWidth().height(132.dp),
-                                factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(AndroidColor.DKGRAY) } },
-                                update = { it.setImageURI(item.uri) }
-                            )
+                        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(7.dp))) {
+                            if (item.isVideo) {
+                                VideoThumbnail(item.uri)
+                            } else {
+                                AndroidView(
+                                    modifier = Modifier.fillMaxSize(),
+                                    factory = { ctx -> ImageView(ctx).apply {
+                                        scaleType = ImageView.ScaleType.CENTER_CROP
+                                        setBackgroundColor(AndroidColor.LTGRAY)
+                                    } },
+                                    update = { it.setImageURI(item.uri) }
+                                )
+                            }
+                            if (item.isVideo) {
+                                Text(
+                                    "VIDEO",
+                                    color = Color.White,
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                        .padding(5.dp).background(Color(0xCC08090B), RoundedCornerShape(4.dp))
+                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                )
+                            }
                         }
-                        Text(item.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
+                        Text(item.name, color = Color(0xFF4B5058), fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 3.dp, vertical = 5.dp))
                     }
                 }
-            }
-        }
-    }
-
-    selected?.let { item ->
-        Dialog(
-            onDismissRequest = { selected = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                if (item.isVideo) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
-                        factory = { ctx -> android.widget.VideoView(ctx).apply {
-                            setVideoURI(item.uri)
-                            setOnPreparedListener { player ->
-                                player.isLooping = false
-                                start()
-                            }
-                        } },
-                        update = { view -> if (!view.isPlaying) view.setVideoURI(item.uri) }
-                    )
-                } else {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
-                        factory = { ctx -> ImageView(ctx).apply {
-                            scaleType = ImageView.ScaleType.FIT_CENTER
-                            setBackgroundColor(AndroidColor.BLACK)
-                        } },
-                        update = { it.setImageURI(item.uri) }
-                    )
-                }
-                Text(item.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(18.dp))
-                Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { selected = null; deleteTarget = item }) { Text("Hapus") }
-                    Button(onClick = { selected = null }) { Text("TUTUP ✕") }
-                }
-                Button(
-                    onClick = { selected = null },
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 16.dp)
-                ) { Text("Kembali ke Galeri") }
             }
         }
     }
@@ -1000,7 +1083,10 @@ private fun GalleryScreen(onBack: () -> Unit) {
                     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
                         val deleted = runCatching { context.contentResolver.delete(item.uri, null, null) }.getOrDefault(0)
                         withContext(Dispatchers.Main) {
-                            if (deleted > 0) refresh++ else Toast.makeText(context, "Media gagal dihapus", Toast.LENGTH_SHORT).show()
+                            if (deleted > 0) {
+                                selected = null
+                                refresh++
+                            } else Toast.makeText(context, "Media gagal dihapus", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }) { Text("Hapus") }
