@@ -384,6 +384,25 @@ private fun CameraHome() {
                 }
             }
 
+            // Secondary native tools remain available without crowding the prototype's wordmark header.
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF090A0C)).padding(horizontal = 16.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
+                CameraToolButton(if (flashEnabled) "⚡" else "ϟ", "Flash", selected = flashEnabled, onClick = { flashEnabled = !flashEnabled })
+                CameraToolButton("▦", "Grid", selected = gridEnabled, onClick = { gridEnabled = !gridEnabled })
+                CameraToolButton("⟳", "Balik kamera", onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                    imageCapture = null
+                    videoCapture = null
+                    activeCamera = null
+                    zoomRatio = 1f
+                })
+                CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
+            }
+
             if (captureStatus != "Kamera siap") {
                 Text(
                     captureStatus,
