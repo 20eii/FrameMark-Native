@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -698,7 +699,7 @@ private fun GalleryScreen(onBack: () -> Unit) {
                 }
                 Button(
                     onClick = { selected = null },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp, vertical = 16.dp)
                 ) { Text("Kembali ke Galeri") }
             }
         }
