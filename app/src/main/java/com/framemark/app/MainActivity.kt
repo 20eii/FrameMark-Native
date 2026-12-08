@@ -2,6 +2,7 @@ package com.framemark.app
 
 import android.Manifest
 import android.content.ContentValues
+import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
@@ -40,6 +41,8 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -58,10 +61,28 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val Context.frameMarkDataStore by preferencesDataStore(name = "framemark_settings")
+
+private object SettingKeys {
+    val brand = stringPreferencesKey("brand")
+    val caption = stringPreferencesKey("caption")
+    val watermarkColor = intPreferencesKey("watermark_color")
+    val watermarkAlpha = floatPreferencesKey("watermark_alpha")
+    val watermarkScale = floatPreferencesKey("watermark_scale")
+    val showDate = booleanPreferencesKey("show_date")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,6 +130,8 @@ private fun FrameMarkApp() {
 @Composable
 private fun CameraHome() {
     val context = LocalContext.current
+    val savedSettings by context.frameMarkDataStore.data.collectAsState(initial = emptyPreferences())
+    var settingsLoaded by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
@@ -143,6 +166,33 @@ private fun CameraHome() {
         } else gpsStatus = "Izin lokasi ditolak. Aktifkan izin lokasi untuk memakai GPS."
     }
     var showDate by remember { mutableStateOf(true) }
+
+    // Load saved watermark preferences once, then persist every subsequent edit.
+    LaunchedEffect(savedSettings) {
+        if (!settingsLoaded) {
+            brand = savedSettings[SettingKeys.brand] ?: "FRAMEMARK"
+            caption = savedSettings[SettingKeys.caption] ?: "Captured with FrameMark"
+            watermarkColor = Color(savedSettings[SettingKeys.watermarkColor] ?: Color.White.toArgb())
+            watermarkAlpha = savedSettings[SettingKeys.watermarkAlpha] ?: 0.92f
+            watermarkScale = savedSettings[SettingKeys.watermarkScale] ?: 1f
+            showDate = savedSettings[SettingKeys.showDate] ?: true
+            settingsLoaded = true
+        }
+    }
+
+    LaunchedEffect(settingsLoaded, brand, caption, watermarkColor, watermarkAlpha, watermarkScale, showDate) {
+        if (settingsLoaded) {
+            context.frameMarkDataStore.edit { prefs ->
+                prefs[SettingKeys.brand] = brand
+                prefs[SettingKeys.caption] = caption
+                prefs[SettingKeys.watermarkColor] = watermarkColor.toArgb()
+                prefs[SettingKeys.watermarkAlpha] = watermarkAlpha
+                prefs[SettingKeys.watermarkScale] = watermarkScale
+                prefs[SettingKeys.showDate] = showDate
+            }
+        }
+    }
+
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
 
