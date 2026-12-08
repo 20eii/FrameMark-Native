@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -56,6 +57,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
@@ -80,6 +82,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -96,6 +99,7 @@ private object SettingKeys {
     val watermarkAlpha = floatPreferencesKey("watermark_alpha")
     val watermarkScale = floatPreferencesKey("watermark_scale")
     val showDate = booleanPreferencesKey("show_date")
+    val locationLine = stringPreferencesKey("location_line")
 }
 
 class MainActivity : ComponentActivity() {
@@ -144,6 +148,7 @@ private fun FrameMarkApp() {
 @Composable
 private fun CameraHome() {
     var showGallery by remember { mutableStateOf(false) }
+    BackHandler(enabled = showGallery) { showGallery = false }
     if (showGallery) {
         GalleryScreen(onBack = { showGallery = false })
         return
@@ -186,7 +191,7 @@ private fun CameraHome() {
     }
     var showDate by remember { mutableStateOf(true) }
 
-    // Load saved watermark preferences once, then persist every subsequent edit.
+    // Load preferences once before enabling persistence, so defaults never overwrite saved values.
     LaunchedEffect(savedSettings) {
         if (!settingsLoaded) {
             brand = savedSettings[SettingKeys.brand] ?: "FRAMEMARK"
@@ -195,19 +200,29 @@ private fun CameraHome() {
             watermarkAlpha = savedSettings[SettingKeys.watermarkAlpha] ?: 0.92f
             watermarkScale = savedSettings[SettingKeys.watermarkScale] ?: 1f
             showDate = savedSettings[SettingKeys.showDate] ?: true
+            locationLine = savedSettings[SettingKeys.locationLine] ?: "Lokasi belum diambil"
             settingsLoaded = true
         }
     }
 
-    LaunchedEffect(settingsLoaded, brand, caption, watermarkColor, watermarkAlpha, watermarkScale, showDate) {
+    // One long-lived collector serializes every edit; rapid typing cannot cancel an in-flight save.
+    LaunchedEffect(settingsLoaded) {
         if (settingsLoaded) {
-            context.frameMarkDataStore.edit { prefs ->
-                prefs[SettingKeys.brand] = brand
-                prefs[SettingKeys.caption] = caption
-                prefs[SettingKeys.watermarkColor] = watermarkColor.toArgb()
-                prefs[SettingKeys.watermarkAlpha] = watermarkAlpha
-                prefs[SettingKeys.watermarkScale] = watermarkScale
-                prefs[SettingKeys.showDate] = showDate
+            snapshotFlow {
+                listOf(
+                    brand, caption, watermarkColor.toArgb(), watermarkAlpha,
+                    watermarkScale, showDate, locationLine
+                )
+            }.collect { values ->
+                context.frameMarkDataStore.edit { prefs ->
+                    prefs[SettingKeys.brand] = values[0] as String
+                    prefs[SettingKeys.caption] = values[1] as String
+                    prefs[SettingKeys.watermarkColor] = values[2] as Int
+                    prefs[SettingKeys.watermarkAlpha] = values[3] as Float
+                    prefs[SettingKeys.watermarkScale] = values[4] as Float
+                    prefs[SettingKeys.showDate] = values[5] as Boolean
+                    prefs[SettingKeys.locationLine] = values[6] as String
+                }
             }
         }
     }
@@ -619,7 +634,7 @@ private fun GalleryScreen(onBack: () -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { refresh++ }) { Text("Muat ulang") }
-                Button(onClick = onBack) { Text("Kamera") }
+                Button(onClick = onBack) { Text("TUTUP ✕") }
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -655,18 +670,36 @@ private fun GalleryScreen(onBack: () -> Unit) {
     }
 
     selected?.let { photo ->
-        Dialog(onDismissRequest = { selected = null }) {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(16.dp)).padding(12.dp)) {
+        Dialog(
+            onDismissRequest = { selected = null },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(440.dp),
-                    factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(AndroidColor.BLACK) } },
+                    modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
+                    factory = { ctx -> ImageView(ctx).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        setBackgroundColor(AndroidColor.BLACK)
+                    } },
                     update = { it.setImageURI(photo.uri) }
                 )
-                Text(photo.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Button(onClick = { selected = null; deleteTarget = photo }) { Text("Hapus foto") }
-                    Button(onClick = { selected = null }) { Text("Tutup") }
+                Text(
+                    photo.name,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(18.dp)
+                )
+                Row(
+                    Modifier.align(Alignment.TopEnd).padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(onClick = { selected = null; deleteTarget = photo }) { Text("Hapus") }
+                    Button(onClick = { selected = null }) { Text("TUTUP ✕") }
                 }
+                Button(
+                    onClick = { selected = null },
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
+                ) { Text("Kembali ke Galeri") }
             }
         }
     }
