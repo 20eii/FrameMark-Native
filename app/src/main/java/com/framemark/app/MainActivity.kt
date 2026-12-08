@@ -50,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -73,7 +72,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -87,6 +85,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -151,7 +150,6 @@ private fun CameraHome() {
     var showGallery by remember { mutableStateOf(false) }
     BackHandler(enabled = showGallery) { showGallery = false }
     val context = LocalContext.current
-    val savedSettings by context.frameMarkDataStore.data.collectAsState(initial = emptyPreferences())
     var settingsLoaded by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
@@ -188,18 +186,18 @@ private fun CameraHome() {
     }
     var showDate by remember { mutableStateOf(true) }
 
-    // Load preferences once before enabling persistence, so defaults never overwrite saved values.
-    LaunchedEffect(savedSettings) {
-        if (!settingsLoaded) {
-            brand = savedSettings[SettingKeys.brand] ?: "FRAMEMARK"
-            caption = savedSettings[SettingKeys.caption] ?: "Captured with FrameMark"
-            watermarkColor = Color(savedSettings[SettingKeys.watermarkColor] ?: Color.White.toArgb())
-            watermarkAlpha = savedSettings[SettingKeys.watermarkAlpha] ?: 0.92f
-            watermarkScale = savedSettings[SettingKeys.watermarkScale] ?: 1f
-            showDate = savedSettings[SettingKeys.showDate] ?: true
-            locationLine = savedSettings[SettingKeys.locationLine] ?: "Lokasi belum diambil"
-            settingsLoaded = true
-        }
+    // Read the first real DataStore emission before enabling autosave.
+    // An initial emptyPreferences() value can mark defaults as loaded too early.
+    LaunchedEffect(context) {
+        val prefs = context.frameMarkDataStore.data.first()
+        brand = prefs[SettingKeys.brand] ?: "FRAMEMARK"
+        caption = prefs[SettingKeys.caption] ?: "Captured with FrameMark"
+        watermarkColor = Color(prefs[SettingKeys.watermarkColor] ?: Color.White.toArgb())
+        watermarkAlpha = prefs[SettingKeys.watermarkAlpha] ?: 0.92f
+        watermarkScale = prefs[SettingKeys.watermarkScale] ?: 1f
+        showDate = prefs[SettingKeys.showDate] ?: true
+        locationLine = prefs[SettingKeys.locationLine] ?: "Lokasi belum diambil"
+        settingsLoaded = true
     }
 
     // One long-lived collector serializes every edit; rapid typing cannot cancel an in-flight save.
