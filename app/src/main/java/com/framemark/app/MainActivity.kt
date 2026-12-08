@@ -1055,7 +1055,7 @@ private fun startFrameMarkRecording(
 }
 
 
-@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@OptIn(androidx.media3.common.util.UnstableApi::class)
 private fun applyFrameMarkVideoWatermark(
     context: Context,
     sourceUri: Uri,
