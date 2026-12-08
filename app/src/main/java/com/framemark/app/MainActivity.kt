@@ -1110,9 +1110,8 @@ private fun applyFrameMarkVideoWatermark(
     }
 
     val overlaySettings = StaticOverlaySettings.Builder()
-        // Keep the overlay compact and preserve the 1000:260 bitmap aspect ratio.
-        // Without an explicit size, the bitmap can be stretched across the full video frame.
-        .setOverlaySize(0.72f, 0.1872f)
+        // Apply uniform scaling so the bitmap keeps its intrinsic aspect ratio.
+        .setScale(0.72f, 0.72f)
         .setOverlayFrameAnchor(-1f, -1f)
         .setBackgroundFrameAnchor(-0.96f, -0.94f)
         .build()
