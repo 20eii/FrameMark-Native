@@ -44,6 +44,14 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +72,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
@@ -186,6 +195,7 @@ private fun CameraHome() {
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var maxZoomRatio by remember { mutableFloatStateOf(1f) }
+    var showZoomDial by remember { mutableStateOf(false) }
     var captureStatus by remember { mutableStateOf("Kamera siap") }
     var showEditor by remember { mutableStateOf(false) }
     var brand by remember { mutableStateOf("FRAMEMARK") }
@@ -361,28 +371,55 @@ private fun CameraHome() {
             }
     
             if (activeCamera != null && maxZoomRatio > 1.01f) {
-                Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("${"%.1f".format(Locale.US, zoomRatio)}×",
-                        color = Color(0xFFEAD64B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Slider(
-                        value = zoomRatio,
-                        onValueChange = { value ->
-                            zoomRatio = value
-                            activeCamera?.cameraControl?.setZoomRatio(value)
-                        },
-                        valueRange = 1f..maxZoomRatio,
-                        modifier = Modifier.weight(1f)
+                Row(
+                    Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        onClick = { showZoomDial = !showZoomDial },
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color(0xFF25282E),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55FFFFFF))
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${"%.1f".format(Locale.US, zoomRatio)}×",
+                                color = Color(0xFFEAD64B),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("  ⌄", color = Color(0xFFB8BBC3), fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "KETUK UNTUK ZOOM",
+                        color = Color(0xFF777D87),
+                        fontSize = 9.sp,
+                        letterSpacing = 1.sp
                     )
-                    Button(onClick = {
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = {
                         zoomRatio = 1f
                         activeCamera?.cameraControl?.setZoomRatio(1f)
-                    }, shape = CircleShape,
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 7.dp)
-                    ) { Text("1×") }
+                    }) { Text("1×", color = Color.White, fontWeight = FontWeight.Bold) }
                 }
             }
-    
+            if (showZoomDial && activeCamera != null && maxZoomRatio > 1.01f) {
+                ZoomArcDial(
+                    zoom = zoomRatio,
+                    maxZoom = maxZoomRatio,
+                    onZoom = { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    },
+                    onClose = { showZoomDial = false }
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Text(captureStatus, color = Color(0xFFB8BBC3), fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
@@ -1211,5 +1248,64 @@ private fun applyFrameMarkVideoWatermark(
         outputFile.delete()
         overlayBitmap.recycle()
         Toast.makeText(context, "Tidak dapat memproses watermark video: ${error.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+
+@Composable
+private fun ZoomArcDial(
+    zoom: Float,
+    maxZoom: Float,
+    onZoom: (Float) -> Unit,
+    onClose: () -> Unit
+) {
+    val safeMax = maxZoom.coerceAtLeast(1.1f)
+    fun updateFromX(x: Float, width: Float) {
+        if (width <= 0f) return
+        val fraction = (x / width).coerceIn(0f, 1f)
+        onZoom(1f + fraction * (safeMax - 1f))
+    }
+    Box(
+        Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 8.dp)
+            .background(Color(0xE6090A0C), RoundedCornerShape(topStart = 100.dp, topEnd = 100.dp))
+            .pointerInput(safeMax) {
+                detectDragGestures(
+                    onDragStart = { updateFromX(it.x, size.width) },
+                    onDrag = { change, _ -> updateFromX(change.position.x, size.width) }
+                )
+            }
+            .clickable { }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height * 1.55f
+            val radius = size.width * 0.47f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx - radius, cy)
+                quadraticTo(cx, cy - radius * 1.35f, cx + radius, cy)
+            }
+            drawPath(path, Color(0x66FFFFFF), style = Stroke(width = 2.dp.toPx()))
+            for (i in 0..30) {
+                val t = i / 30f
+                val x = cx - radius + 2f * radius * t
+                val y = cy - radius * 1.35f * (1f - (2f * t - 1f) * (2f * t - 1f))
+                val tick = if (i % 5 == 0) 12.dp.toPx() else 6.dp.toPx()
+                drawLine(
+                    if (i % 5 == 0) Color.White else Color(0x99FFFFFF),
+                    Offset(x, y), Offset(x, y + tick),
+                    strokeWidth = if (i % 5 == 0) 2.dp.toPx() else 1.dp.toPx()
+                )
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("${"%.1f".format(Locale.US, zoom)}×", color = Color(0xFFEAD64B),
+                fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text("GESER UNTUK ZOOM  ·  SELESAI", color = Color(0x99FFFFFF),
+                fontSize = 8.sp, letterSpacing = 1.2.sp,
+                modifier = Modifier.clickable { onClose() })
+        }
     }
 }
