@@ -44,6 +44,14 @@ import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +60,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +72,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
@@ -121,7 +131,18 @@ private object SettingKeys {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { FrameMarkApp() } }
+        setContent {
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.darkColorScheme(
+                    primary = Color(0xFFEAD64B),
+                    onPrimary = Color(0xFF111216),
+                    secondary = Color(0xFFEAD64B),
+                    background = Color(0xFF08090B),
+                    surface = Color(0xFF15171B),
+                    onSurface = Color.White
+                )
+            ) { FrameMarkApp() }
+        }
     }
 }
 
@@ -174,6 +195,7 @@ private fun CameraHome() {
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var maxZoomRatio by remember { mutableFloatStateOf(1f) }
+    var showZoomDial by remember { mutableStateOf(false) }
     var captureStatus by remember { mutableStateOf("Kamera siap") }
     var showEditor by remember { mutableStateOf(false) }
     var brand by remember { mutableStateOf("FRAMEMARK") }
@@ -261,40 +283,48 @@ private fun CameraHome() {
         GalleryScreen(onBack = { showGallery = false })
     } else {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
+            Modifier.fillMaxSize().background(Color(0xFF08090B))
+                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().height(54.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("FRAMEMARK", color = Color.White, fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
+                    Text("NATIVE CAMERA", color = Color(0xFF858A93), fontSize = 9.sp,
+                        letterSpacing = 1.5.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { showGallery = true }) { Text("Galeri") }
-                    Button(onClick = { flashEnabled = !flashEnabled }) {
-                        Text(if (flashEnabled) "Flash ON" else "Flash OFF")
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { showGallery = true }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("▦", fontSize = 16.sp) }
+                    Button(onClick = { flashEnabled = !flashEnabled }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text(if (flashEnabled) "⚡" else "ϟ", fontSize = 16.sp) }
                     Button(onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         imageCapture = null
                         videoCapture = null
                         activeCamera = null
                         zoomRatio = 1f
-                    }) { Text("Balik Kamera") }
-                    Button(onClick = { showEditor = !showEditor }) {
-                        Text(if (showEditor) "Tutup Editor" else "Watermark")
-                    }
+                    }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("↻", fontSize = 17.sp) }
+                    Button(onClick = { showEditor = !showEditor }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("⚙", fontSize = 16.sp) }
                 }
             }
-    
-            Spacer(Modifier.height(12.dp))
-    
+
+            Spacer(Modifier.height(6.dp))
+
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .background(Color(0xFF202329), RoundedCornerShape(22.dp))
+                    .background(Color(0xFF17191D), RoundedCornerShape(20.dp))
             ) {
                 NativeCameraPreview(
                     modifier = Modifier.fillMaxSize(),
@@ -341,24 +371,55 @@ private fun CameraHome() {
             }
     
             if (activeCamera != null && maxZoomRatio > 1.01f) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
-                    Slider(
-                        value = zoomRatio,
-                        onValueChange = { value ->
-                            zoomRatio = value
-                            activeCamera?.cameraControl?.setZoomRatio(value)
-                        },
-                        valueRange = 1f..maxZoomRatio,
-                        modifier = Modifier.weight(1f)
+                Row(
+                    Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Surface(
+                        onClick = { showZoomDial = !showZoomDial },
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color(0xFF25282E),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55FFFFFF))
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "${"%.1f".format(Locale.US, zoomRatio)}×",
+                                color = Color(0xFFEAD64B),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("  ⌄", color = Color(0xFFB8BBC3), fontSize = 12.sp)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        "KETUK UNTUK ZOOM",
+                        color = Color(0xFF777D87),
+                        fontSize = 9.sp,
+                        letterSpacing = 1.sp
                     )
-                    Button(onClick = {
+                    Spacer(Modifier.width(12.dp))
+                    TextButton(onClick = {
                         zoomRatio = 1f
                         activeCamera?.cameraControl?.setZoomRatio(1f)
-                    }) { Text("1×") }
+                    }) { Text("1×", color = Color.White, fontWeight = FontWeight.Bold) }
                 }
             }
-    
+            if (showZoomDial && activeCamera != null && maxZoomRatio > 1.01f) {
+                ZoomArcDial(
+                    zoom = zoomRatio,
+                    maxZoom = maxZoomRatio,
+                    onZoom = { value ->
+                        zoomRatio = value
+                        activeCamera?.cameraControl?.setZoomRatio(value)
+                    },
+                    onClose = { showZoomDial = false }
+                )
+            }
             Spacer(Modifier.height(10.dp))
             Text(captureStatus, color = Color(0xFFB8BBC3), fontSize = 11.sp)
             Spacer(Modifier.height(10.dp))
@@ -480,13 +541,24 @@ private fun CameraHome() {
                 Spacer(Modifier.height(8.dp))
             }
     
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" }) {
-                    Text(if (cameraMode == "FOTO") "● FOTO" else "FOTO")
-                }
-                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" }) {
-                    Text(if (cameraMode == "VIDEO") "● VIDEO" else "VIDEO")
-                }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (cameraMode == "FOTO") Color(0xFFEAD64B) else Color(0xFF24262B),
+                        contentColor = if (cameraMode == "FOTO") Color(0xFF111216) else Color.White
+                    )
+                ) { Text(if (cameraMode == "FOTO") "●  FOTO" else "FOTO") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (cameraMode == "VIDEO") Color(0xFFEAD64B) else Color(0xFF24262B),
+                        contentColor = if (cameraMode == "VIDEO") Color(0xFF111216) else Color.White
+                    )
+                ) { Text(if (cameraMode == "VIDEO") "●  VIDEO" else "VIDEO") }
             }
 
             if (cameraMode == "FOTO") {
@@ -1176,5 +1248,64 @@ private fun applyFrameMarkVideoWatermark(
         outputFile.delete()
         overlayBitmap.recycle()
         Toast.makeText(context, "Tidak dapat memproses watermark video: ${error.message}", Toast.LENGTH_LONG).show()
+    }
+}
+
+
+@Composable
+private fun ZoomArcDial(
+    zoom: Float,
+    maxZoom: Float,
+    onZoom: (Float) -> Unit,
+    onClose: () -> Unit
+) {
+    val safeMax = maxZoom.coerceAtLeast(1.1f)
+    fun updateFromX(x: Float, width: Float) {
+        if (width <= 0f) return
+        val fraction = (x / width).coerceIn(0f, 1f)
+        onZoom(1f + fraction * (safeMax - 1f))
+    }
+    Box(
+        Modifier.fillMaxWidth().height(112.dp).padding(horizontal = 8.dp)
+            .background(Color(0xE6090A0C), RoundedCornerShape(topStart = 100.dp, topEnd = 100.dp))
+            .pointerInput(safeMax) {
+                detectDragGestures(
+                    onDragStart = { updateFromX(it.x, size.width.toFloat()) },
+                    onDrag = { change, _ -> updateFromX(change.position.x, size.width.toFloat()) }
+                )
+            }
+            .clickable { }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height * 1.55f
+            val radius = size.width * 0.47f
+            val path = androidx.compose.ui.graphics.Path().apply {
+                moveTo(cx - radius, cy)
+                quadraticTo(cx, cy - radius * 1.35f, cx + radius, cy)
+            }
+            drawPath(path, Color(0x66FFFFFF), style = Stroke(width = 2.dp.toPx()))
+            for (i in 0..30) {
+                val t = i / 30f
+                val x = cx - radius + 2f * radius * t
+                val y = cy - radius * 1.35f * (1f - (2f * t - 1f) * (2f * t - 1f))
+                val tick = if (i % 5 == 0) 12.dp.toPx() else 6.dp.toPx()
+                drawLine(
+                    if (i % 5 == 0) Color.White else Color(0x99FFFFFF),
+                    Offset(x, y), Offset(x, y + tick),
+                    strokeWidth = if (i % 5 == 0) 2.dp.toPx() else 1.dp.toPx()
+                )
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("${"%.1f".format(Locale.US, zoom)}×", color = Color(0xFFEAD64B),
+                fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            Text("GESER UNTUK ZOOM  ·  SELESAI", color = Color(0x99FFFFFF),
+                fontSize = 8.sp, letterSpacing = 1.2.sp,
+                modifier = Modifier.clickable { onClose() })
+        }
     }
 }
