@@ -656,25 +656,26 @@ private fun CameraHome() {
 }
 
 
-private data class FrameMarkPhoto(val uri: Uri, val name: String)
+private data class FrameMarkMedia(val uri: Uri, val name: String, val isVideo: Boolean)
 
 @Composable
 private fun GalleryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var photos by remember { mutableStateOf<List<FrameMarkPhoto>>(emptyList()) }
-    var selected by remember { mutableStateOf<FrameMarkPhoto?>(null) }
-    var deleteTarget by remember { mutableStateOf<FrameMarkPhoto?>(null) }
+    var media by remember { mutableStateOf<List<FrameMarkMedia>>(emptyList()) }
+    var selected by remember { mutableStateOf<FrameMarkMedia?>(null) }
+    var deleteTarget by remember { mutableStateOf<FrameMarkMedia?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refresh by remember { mutableStateOf(0) }
+    var filter by remember { mutableStateOf("SEMUA") }
 
     LaunchedEffect(refresh) {
         loading = true
-        photos = withContext(Dispatchers.IO) {
-            val found = mutableListOf<FrameMarkPhoto>()
-            val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-            val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
+        media = withContext(Dispatchers.IO) {
+            val found = mutableListOf<FrameMarkMedia>()
+            val imageCollection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val imageProjection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
             context.contentResolver.query(
-                collection, projection,
+                imageCollection, imageProjection,
                 "${MediaStore.Images.Media.RELATIVE_PATH} = ?",
                 arrayOf("Pictures/FrameMark/"),
                 "${MediaStore.Images.Media.DATE_ADDED} DESC"
@@ -683,19 +684,44 @@ private fun GalleryScreen(onBack: () -> Unit) {
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
                 while (cursor.moveToNext()) {
                     val id = cursor.getLong(idCol)
-                    found.add(FrameMarkPhoto(Uri.withAppendedPath(collection, id.toString()), cursor.getString(nameCol) ?: "FrameMark.jpg"))
+                    found.add(FrameMarkMedia(Uri.withAppendedPath(imageCollection, id.toString()), cursor.getString(nameCol) ?: "FrameMark.jpg", false))
                 }
             }
-            found
+            val videoCollection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            val videoProjection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME)
+            context.contentResolver.query(
+                videoCollection, videoProjection,
+                "${MediaStore.Video.Media.RELATIVE_PATH} = ?",
+                arrayOf("Movies/FrameMark/"),
+                "${MediaStore.Video.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    found.add(FrameMarkMedia(Uri.withAppendedPath(videoCollection, id.toString()), cursor.getString(nameCol) ?: "FrameMark.mp4", true))
+                }
+            }
+            found.sortedByDescending { item ->
+                runCatching {
+                    context.contentResolver.query(item.uri, arrayOf(MediaStore.MediaColumns.DATE_ADDED), null, null, null)?.use {
+                        if (it.moveToFirst()) it.getLong(0) else 0L
+                    } ?: 0L
+                }.getOrDefault(0L)
+            }
         }
         loading = false
+    }
+
+    val visibleMedia = media.filter {
+        filter == "SEMUA" || (filter == "FOTO" && !it.isVideo) || (filter == "VIDEO" && it.isVideo)
     }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
                 Text("GALERI FRAMEMARK", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${photos.size} foto tersimpan", color = Color(0xFF9299A5), fontSize = 11.sp)
+                Text("${media.count { !it.isVideo }} foto • ${media.count { it.isVideo }} video", color = Color(0xFF9299A5), fontSize = 11.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = { refresh++ }) { Text("Muat ulang") }
@@ -703,12 +729,20 @@ private fun GalleryScreen(onBack: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("SEMUA", "FOTO", "VIDEO").forEach { tab ->
+                Button(onClick = { filter = tab }) {
+                    Text(if (filter == tab) "✓ $tab" else tab)
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Memuat galeri...", color = Color.White) }
-            photos.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            visibleMedia.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Belum ada foto FrameMark", color = Color.White, fontSize = 17.sp)
-                    Text("Foto yang diambil akan muncul di sini.", color = Color(0xFF9299A5), fontSize = 12.sp)
+                    Text(if (filter == "VIDEO") "Belum ada video FrameMark" else if (filter == "FOTO") "Belum ada foto FrameMark" else "Belum ada media FrameMark", color = Color.White, fontSize = 17.sp)
+                    Text("Foto dan video FrameMark akan muncul di sini.", color = Color(0xFF9299A5), fontSize = 12.sp)
                 }
             }
             else -> LazyVerticalGrid(
@@ -717,48 +751,63 @@ private fun GalleryScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(photos, key = { it.uri.toString() }) { photo ->
+                items(visibleMedia, key = { it.uri.toString() }) { item ->
                     Column(
                         Modifier.background(Color(0xFF202329), RoundedCornerShape(10.dp))
-                            .clickable { selected = photo }.padding(5.dp)
+                            .clickable { selected = item }.padding(5.dp)
                     ) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxWidth().height(132.dp),
-                            factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(AndroidColor.DKGRAY) } },
-                            update = { it.setImageURI(photo.uri) }
-                        )
-                        Text(photo.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
+                        if (item.isVideo) {
+                            Box(
+                                Modifier.fillMaxWidth().height(132.dp).background(Color(0xFF303642), RoundedCornerShape(6.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("▶ VIDEO", color = Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        } else {
+                            AndroidView(
+                                modifier = Modifier.fillMaxWidth().height(132.dp),
+                                factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(AndroidColor.DKGRAY) } },
+                                update = { it.setImageURI(item.uri) }
+                            )
+                        }
+                        Text(item.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
                     }
                 }
             }
         }
     }
 
-    selected?.let { photo ->
+    selected?.let { item ->
         Dialog(
             onDismissRequest = { selected = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
-                    factory = { ctx -> ImageView(ctx).apply {
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                        setBackgroundColor(AndroidColor.BLACK)
-                    } },
-                    update = { it.setImageURI(photo.uri) }
-                )
-                Text(
-                    photo.name,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    modifier = Modifier.align(Alignment.TopStart).padding(18.dp)
-                )
-                Row(
-                    Modifier.align(Alignment.TopEnd).padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(onClick = { selected = null; deleteTarget = photo }) { Text("Hapus") }
+                if (item.isVideo) {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
+                        factory = { ctx -> android.widget.VideoView(ctx).apply {
+                            setVideoURI(item.uri)
+                            setOnPreparedListener { player ->
+                                player.isLooping = false
+                                start()
+                            }
+                        } },
+                        update = { view -> if (!view.isPlaying) view.setVideoURI(item.uri) }
+                    )
+                } else {
+                    AndroidView(
+                        modifier = Modifier.fillMaxSize().padding(top = 64.dp, bottom = 76.dp),
+                        factory = { ctx -> ImageView(ctx).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            setBackgroundColor(AndroidColor.BLACK)
+                        } },
+                        update = { it.setImageURI(item.uri) }
+                    )
+                }
+                Text(item.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.align(Alignment.TopStart).padding(18.dp))
+                Row(Modifier.align(Alignment.TopEnd).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { selected = null; deleteTarget = item }) { Text("Hapus") }
                     Button(onClick = { selected = null }) { Text("TUTUP ✕") }
                 }
                 Button(
@@ -769,18 +818,18 @@ private fun GalleryScreen(onBack: () -> Unit) {
         }
     }
 
-    deleteTarget?.let { photo ->
+    deleteTarget?.let { item ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Hapus foto?") },
-            text = { Text("Foto ini akan dihapus dari galeri perangkat.") },
+            title = { Text(if (item.isVideo) "Hapus video?" else "Hapus foto?") },
+            text = { Text("Media ini akan dihapus dari galeri perangkat.") },
             confirmButton = {
                 Button(onClick = {
                     deleteTarget = null
                     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-                        val deleted = runCatching { context.contentResolver.delete(photo.uri, null, null) }.getOrDefault(0)
+                        val deleted = runCatching { context.contentResolver.delete(item.uri, null, null) }.getOrDefault(0)
                         withContext(Dispatchers.Main) {
-                            if (deleted > 0) refresh++ else Toast.makeText(context, "Foto gagal dihapus", Toast.LENGTH_SHORT).show()
+                            if (deleted > 0) refresh++ else Toast.makeText(context, "Media gagal dihapus", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }) { Text("Hapus") }
