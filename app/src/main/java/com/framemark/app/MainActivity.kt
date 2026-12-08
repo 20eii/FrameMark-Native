@@ -24,6 +24,12 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.Recording
+import androidx.camera.video.VideoCapture
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -152,6 +158,9 @@ private fun CameraHome() {
     val context = LocalContext.current
     var settingsLoaded by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var videoCapture by remember { mutableStateOf<VideoCapture<Recorder>?>(null) }
+    var activeRecording by remember { mutableStateOf<Recording?>(null) }
+    var cameraMode by remember { mutableStateOf("FOTO") }
     var activeCamera by remember { mutableStateOf<Camera?>(null) }
     var zoomRatio by remember { mutableFloatStateOf(1f) }
     var maxZoomRatio by remember { mutableFloatStateOf(1f) }
@@ -224,6 +233,19 @@ private fun CameraHome() {
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val recorder = videoCapture
+        if (granted && recorder != null) {
+            startFrameMarkRecording(context, recorder, true) { recording ->
+                activeRecording = recording
+                captureStatus = "Merekam video..."
+            }
+        } else {
+            captureStatus = "Izin mikrofon ditolak. Video tidak direkam."
+        }
+    }
 
     if (showGallery) {
         GalleryScreen(onBack = { showGallery = false })
@@ -248,6 +270,7 @@ private fun CameraHome() {
                     Button(onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         imageCapture = null
+                        videoCapture = null
                         activeCamera = null
                         zoomRatio = 1f
                     }) { Text("Balik Kamera") }
@@ -266,9 +289,10 @@ private fun CameraHome() {
                 NativeCameraPreview(
                     modifier = Modifier.fillMaxSize(),
                     lensFacing = lensFacing,
-                    onCameraReady = { camera, capture ->
+                    onCameraReady = { camera, capture, video ->
                         activeCamera = camera
                         imageCapture = capture
+                        videoCapture = video
                         maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
                         zoomRatio = 1f
                     }
@@ -446,9 +470,19 @@ private fun CameraHome() {
                 Spacer(Modifier.height(8.dp))
             }
     
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" }) {
+                    Text(if (cameraMode == "FOTO") "● FOTO" else "FOTO")
+                }
+                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" }) {
+                    Text(if (cameraMode == "VIDEO") "● VIDEO" else "VIDEO")
+                }
+            }
+
+            if (cameraMode == "FOTO") {
             Button(
                 modifier = Modifier.fillMaxWidth(),
-                enabled = imageCapture != null,
+                enabled = imageCapture != null && activeRecording == null,
                 onClick = {
                     val capture = imageCapture ?: return@Button
                     capture.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
@@ -585,6 +619,38 @@ private fun CameraHome() {
                 color = Color(0xFF858D99),
                 fontSize = 10.sp
             )
+            } else {
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = videoCapture != null,
+                    onClick = {
+                        if (activeRecording != null) {
+                            activeRecording?.stop()
+                            activeRecording = null
+                            captureStatus = "Menyelesaikan video..."
+                        } else {
+                            val hasAudio = ContextCompat.checkSelfPermission(
+                                context, Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasAudio) {
+                                videoCapture?.let { recorder ->
+                                    startFrameMarkRecording(context, recorder, true) { recording ->
+                                        activeRecording = recording
+                                        captureStatus = "Merekam video..."
+                                    }
+                                }
+                            } else {
+                                audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                    }
+                ) { Text(if (activeRecording != null) "■ STOP VIDEO" else "● MULAI REKAM") }
+                Text(
+                    "Video disimpan ke Movies/FrameMark. Watermark permanen pada video akan ditambahkan pada tahap berikutnya.",
+                    color = Color(0xFF858D99),
+                    fontSize = 10.sp
+                )
+            }
         }
     }
 }
@@ -801,7 +867,7 @@ private fun requestCurrentLocation(context: android.content.Context, onResult: (
 private fun NativeCameraPreview(
     modifier: Modifier = Modifier,
     lensFacing: Int,
-    onCameraReady: (Camera, ImageCapture) -> Unit
+    onCameraReady: (Camera, ImageCapture, VideoCapture<Recorder>) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -824,15 +890,20 @@ private fun NativeCameraPreview(
                         val capture = ImageCapture.Builder()
                             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                             .build()
+                        val recorder = Recorder.Builder()
+                            .setQualitySelector(QualitySelector.from(Quality.HD))
+                            .build()
+                        val video = VideoCapture.withOutput(recorder)
                         try {
                             provider.unbindAll()
                             val camera = provider.bindToLifecycle(
                                 lifecycleOwner,
                                 CameraSelector.Builder().requireLensFacing(lensFacing).build(),
                                 preview,
-                                capture
+                                capture,
+                                video
                             )
-                            onCameraReady(camera, capture)
+                            onCameraReady(camera, capture, video)
                         } catch (exception: Exception) {
                             Toast.makeText(
                                 context,
@@ -847,5 +918,60 @@ private fun NativeCameraPreview(
     }
     DisposableEffect(lifecycleOwner) {
         onDispose { }
+    }
+}
+
+
+private fun startFrameMarkRecording(
+    context: Context,
+    videoCapture: VideoCapture<Recorder>,
+    withAudio: Boolean,
+    onStarted: (Recording) -> Unit
+) {
+    val stamp = System.currentTimeMillis()
+    val fileName = "FrameMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(stamp)) + ".mp4"
+    val values = ContentValues().apply {
+        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+        put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/FrameMark")
+        }
+    }
+    val output = MediaStoreOutputOptions.Builder(
+        context.contentResolver,
+        MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+    ).setContentValues(values).build()
+
+    try {
+        var pending = videoCapture.output.prepareRecording(context, output)
+        if (withAudio) pending = pending.withAudioEnabled()
+        val recording = pending.start(ContextCompat.getMainExecutor(context)) { event ->
+            when (event) {
+                is androidx.camera.video.VideoRecordEvent.Start -> {
+                    android.widget.Toast.makeText(context, "Rekaman dimulai", Toast.LENGTH_SHORT).show()
+                }
+                is androidx.camera.video.VideoRecordEvent.Finalize -> {
+                    if (event.hasError()) {
+                        event.outputResults.outputUri.takeIf { it != Uri.EMPTY }?.let {
+                            context.contentResolver.delete(it, null, null)
+                        }
+                        android.widget.Toast.makeText(
+                            context,
+                            "Gagal menyimpan video: ${event.error}",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            "Video tersimpan di Movies/FrameMark",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }
+        onStarted(recording)
+    } catch (error: Exception) {
+        Toast.makeText(context, "Tidak dapat memulai video: ${error.message}", Toast.LENGTH_LONG).show()
     }
 }
