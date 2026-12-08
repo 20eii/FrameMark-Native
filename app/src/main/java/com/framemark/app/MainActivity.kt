@@ -121,7 +121,18 @@ private object SettingKeys {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { FrameMarkApp() } }
+        setContent {
+            MaterialTheme(
+                colorScheme = androidx.compose.material3.darkColorScheme(
+                    primary = Color(0xFFEAD64B),
+                    onPrimary = Color(0xFF111216),
+                    secondary = Color(0xFFEAD64B),
+                    background = Color(0xFF08090B),
+                    surface = Color(0xFF15171B),
+                    onSurface = Color.White
+                )
+            ) { FrameMarkApp() }
+        }
     }
 }
 
@@ -261,40 +272,48 @@ private fun CameraHome() {
         GalleryScreen(onBack = { showGallery = false })
     } else {
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
+            Modifier.fillMaxSize().background(Color(0xFF08090B))
+                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Row(
-                Modifier.fillMaxWidth(),
+                Modifier.fillMaxWidth().height(54.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
-                    Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("FRAMEMARK", color = Color.White, fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold, letterSpacing = 2.2.sp)
+                    Text("NATIVE CAMERA", color = Color(0xFF858A93), fontSize = 9.sp,
+                        letterSpacing = 1.5.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { showGallery = true }) { Text("Galeri") }
-                    Button(onClick = { flashEnabled = !flashEnabled }) {
-                        Text(if (flashEnabled) "Flash ON" else "Flash OFF")
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { showGallery = true }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("▦", fontSize = 16.sp) }
+                    Button(onClick = { flashEnabled = !flashEnabled }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text(if (flashEnabled) "⚡" else "ϟ", fontSize = 16.sp) }
                     Button(onClick = {
                         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
                         imageCapture = null
                         videoCapture = null
                         activeCamera = null
                         zoomRatio = 1f
-                    }) { Text("Balik Kamera") }
-                    Button(onClick = { showEditor = !showEditor }) {
-                        Text(if (showEditor) "Tutup Editor" else "Watermark")
-                    }
+                    }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("↻", fontSize = 17.sp) }
+                    Button(onClick = { showEditor = !showEditor }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)
+                    ) { Text("⚙", fontSize = 16.sp) }
                 }
             }
-    
-            Spacer(Modifier.height(12.dp))
-    
+
+            Spacer(Modifier.height(6.dp))
+
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .background(Color(0xFF202329), RoundedCornerShape(22.dp))
+                    .background(Color(0xFF17191D), RoundedCornerShape(20.dp))
             ) {
                 NativeCameraPreview(
                     modifier = Modifier.fillMaxSize(),
@@ -341,8 +360,10 @@ private fun CameraHome() {
             }
     
             if (activeCamera != null && maxZoomRatio > 1.01f) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
+                Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("${"%.1f".format(Locale.US, zoomRatio)}×",
+                        color = Color(0xFFEAD64B), fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Slider(
                         value = zoomRatio,
                         onValueChange = { value ->
@@ -355,7 +376,9 @@ private fun CameraHome() {
                     Button(onClick = {
                         zoomRatio = 1f
                         activeCamera?.cameraControl?.setZoomRatio(1f)
-                    }) { Text("1×") }
+                    }, shape = CircleShape,
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 13.dp, vertical = 7.dp)
+                    ) { Text("1×") }
                 }
             }
     
@@ -480,13 +503,24 @@ private fun CameraHome() {
                 Spacer(Modifier.height(8.dp))
             }
     
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" }) {
-                    Text(if (cameraMode == "FOTO") "● FOTO" else "FOTO")
-                }
-                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" }) {
-                    Text(if (cameraMode == "VIDEO") "● VIDEO" else "VIDEO")
-                }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = { if (activeRecording == null) cameraMode = "FOTO" },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (cameraMode == "FOTO") Color(0xFFEAD64B) else Color(0xFF24262B),
+                        contentColor = if (cameraMode == "FOTO") Color(0xFF111216) else Color.White
+                    )
+                ) { Text(if (cameraMode == "FOTO") "●  FOTO" else "FOTO") }
+                Spacer(Modifier.width(8.dp))
+                Button(onClick = { if (activeRecording == null) cameraMode = "VIDEO" },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = if (cameraMode == "VIDEO") Color(0xFFEAD64B) else Color(0xFF24262B),
+                        contentColor = if (cameraMode == "VIDEO") Color(0xFF111216) else Color.White
+                    )
+                ) { Text(if (cameraMode == "VIDEO") "●  VIDEO" else "VIDEO") }
             }
 
             if (cameraMode == "FOTO") {
