@@ -9,6 +9,9 @@ import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Looper
 import android.os.Bundle
+import android.net.Uri
+import android.graphics.Color as AndroidColor
+import android.widget.ImageView
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -23,6 +26,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +38,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +46,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
@@ -51,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
@@ -69,6 +76,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.window.Dialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -129,6 +142,11 @@ private fun FrameMarkApp() {
 
 @Composable
 private fun CameraHome() {
+    var showGallery by remember { mutableStateOf(false) }
+    if (showGallery) {
+        GalleryScreen(onBack = { showGallery = false })
+        return
+    }
     val context = LocalContext.current
     val savedSettings by context.frameMarkDataStore.data.collectAsState(initial = emptyPreferences())
     var settingsLoaded by remember { mutableStateOf(false) }
@@ -209,6 +227,7 @@ private fun CameraHome() {
                 Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { showGallery = true }) { Text("Galeri") }
                 Button(onClick = { flashEnabled = !flashEnabled }) {
                     Text(if (flashEnabled) "Flash ON" else "Flash OFF")
                 }
