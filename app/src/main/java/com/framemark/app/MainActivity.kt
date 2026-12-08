@@ -42,6 +42,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -78,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -669,6 +671,53 @@ private fun CameraHome() {
 private data class FrameMarkMedia(val uri: Uri, val name: String, val isVideo: Boolean)
 
 @Composable
+private fun VideoThumbnail(uri: Uri) {
+    val context = LocalContext.current
+    var thumbnail by remember(uri) { mutableStateOf<android.graphics.Bitmap?>(null) }
+
+    LaunchedEffect(uri) {
+        thumbnail = withContext(Dispatchers.IO) {
+            val retriever = android.media.MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                retriever.getFrameAtTime(
+                    1_000_000L,
+                    android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC
+                )
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+    }
+
+    Box(
+        Modifier.fillMaxWidth().height(132.dp)
+            .background(Color(0xFF303642), RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        val frame = thumbnail
+        if (frame != null) {
+            Image(
+                bitmap = frame.asImageBitmap(),
+                contentDescription = "Cuplikan video",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        }
+        Text(
+            "▶",
+            color = Color.White,
+            fontSize = 24.sp,
+            modifier = Modifier
+                .background(Color(0x990A0B0D), CircleShape)
+                .padding(horizontal = 11.dp, vertical = 7.dp)
+        )
+    }
+}
+
+@Composable
 private fun GalleryScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var media by remember { mutableStateOf<List<FrameMarkMedia>>(emptyList()) }
@@ -767,12 +816,7 @@ private fun GalleryScreen(onBack: () -> Unit) {
                             .clickable { selected = item }.padding(5.dp)
                     ) {
                         if (item.isVideo) {
-                            Box(
-                                Modifier.fillMaxWidth().height(132.dp).background(Color(0xFF303642), RoundedCornerShape(6.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text("▶ VIDEO", color = Color.White, fontWeight = FontWeight.Bold)
-                            }
+                            VideoThumbnail(item.uri)
                         } else {
                             AndroidView(
                                 modifier = Modifier.fillMaxWidth().height(132.dp),
