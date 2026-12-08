@@ -149,10 +149,6 @@ private fun FrameMarkApp() {
 private fun CameraHome() {
     var showGallery by remember { mutableStateOf(false) }
     BackHandler(enabled = showGallery) { showGallery = false }
-    if (showGallery) {
-        GalleryScreen(onBack = { showGallery = false })
-        return
-    }
     val context = LocalContext.current
     val savedSettings by context.frameMarkDataStore.data.collectAsState(initial = emptyPreferences())
     var settingsLoaded by remember { mutableStateOf(false) }
@@ -230,363 +226,367 @@ private fun CameraHome() {
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+    if (showGallery) {
+        GalleryScreen(onBack = { showGallery = false })
+    } else {
+        Column(
+            Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)
         ) {
-            Column {
-                Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { showGallery = true }) { Text("Galeri") }
-                Button(onClick = { flashEnabled = !flashEnabled }) {
-                    Text(if (flashEnabled) "Flash ON" else "Flash OFF")
-                }
-                Button(onClick = {
-                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-                    imageCapture = null
-                    activeCamera = null
-                    zoomRatio = 1f
-                }) { Text("Balik Kamera") }
-                Button(onClick = { showEditor = !showEditor }) {
-                    Text(if (showEditor) "Tutup Editor" else "Watermark")
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Box(
-            Modifier.weight(1f).fillMaxWidth()
-                .background(Color(0xFF202329), RoundedCornerShape(22.dp))
-        ) {
-            NativeCameraPreview(
-                modifier = Modifier.fillMaxSize(),
-                lensFacing = lensFacing,
-                onCameraReady = { camera, capture ->
-                    activeCamera = camera
-                    imageCapture = capture
-                    maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
-                    zoomRatio = 1f
-                }
-            )
-            Text(
-                "LIVE",
-                color = Color.White,
-                fontSize = 10.sp,
-                modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
-                    .background(Color(0xAA111318), CircleShape)
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            )
-            Column(
-                Modifier.align(Alignment.BottomStart).padding(16.dp)
-                    .alpha(watermarkAlpha)
-                    .background(Color(0x990A0B0D), RoundedCornerShape(12.dp))
-                    .padding(12.dp)
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(
-                    brand.ifBlank { "FRAMEMARK" },
-                    color = watermarkColor,
-                    fontSize = (14 * watermarkScale).sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Text(caption, color = watermarkColor, fontSize = 10.sp)
-                Text(locationLine, color = watermarkColor, fontSize = 9.sp)
-                if (showDate) {
-                    Text(
-                        SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID"))
-                            .format(Date()),
-                        color = watermarkColor,
-                        fontSize = 9.sp
-                    )
+                Column {
+                    Text("FrameMark", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Text("NATIVE CAMERA", color = Color(0xFF9299A5), fontSize = 10.sp)
                 }
-            }
-        }
-
-        if (activeCamera != null && maxZoomRatio > 1.01f) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = zoomRatio,
-                    onValueChange = { value ->
-                        zoomRatio = value
-                        activeCamera?.cameraControl?.setZoomRatio(value)
-                    },
-                    valueRange = 1f..maxZoomRatio,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(onClick = {
-                    zoomRatio = 1f
-                    activeCamera?.cameraControl?.setZoomRatio(1f)
-                }) { Text("1×") }
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Text(captureStatus, color = Color(0xFFB8BBC3), fontSize = 11.sp)
-        Spacer(Modifier.height(10.dp))
-
-        if (showEditor) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Color(0xFF1B1E24), RoundedCornerShape(18.dp))
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("EDITOR WATERMARK", color = Color.White, fontWeight = FontWeight.Bold)
-                    Button(onClick = { showEditor = false }) {
-                        Text("TUTUP ✕")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(onClick = { showGallery = true }) { Text("Galeri") }
+                    Button(onClick = { flashEnabled = !flashEnabled }) {
+                        Text(if (flashEnabled) "Flash ON" else "Flash OFF")
                     }
-                }
-                OutlinedTextField(
-                    value = brand,
-                    onValueChange = { brand = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Nama brand") },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedLabelColor = Color(0xFF80D8FF),
-                        unfocusedLabelColor = Color(0xFFB8BBC3),
-                        cursorColor = Color(0xFF80D8FF),
-                        focusedBorderColor = Color(0xFF80D8FF),
-                        unfocusedBorderColor = Color(0xFF687080),
-                        focusedContainerColor = Color(0xFF242832),
-                        unfocusedContainerColor = Color(0xFF242832)
-                    )
-                )
-                OutlinedTextField(
-                    value = caption,
-                    onValueChange = { caption = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Keterangan") },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedLabelColor = Color(0xFF80D8FF),
-                        unfocusedLabelColor = Color(0xFFB8BBC3),
-                        cursorColor = Color(0xFF80D8FF),
-                        focusedBorderColor = Color(0xFF80D8FF),
-                        unfocusedBorderColor = Color(0xFF687080),
-                        focusedContainerColor = Color(0xFF242832),
-                        unfocusedContainerColor = Color(0xFF242832)
-                    )
-                )
-                OutlinedTextField(
-                    value = locationLine,
-                    onValueChange = { locationLine = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("Lokasi GPS (bisa diedit)") },
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedLabelColor = Color(0xFF80D8FF),
-                        unfocusedLabelColor = Color(0xFFB8BBC3),
-                        cursorColor = Color(0xFF80D8FF),
-                        focusedBorderColor = Color(0xFF80D8FF),
-                        unfocusedBorderColor = Color(0xFF687080),
-                        focusedContainerColor = Color(0xFF242832),
-                        unfocusedContainerColor = Color(0xFF242832)
-                    )
-                )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
-                        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-                        if (fine || coarse) {
-                            gpsStatus = "Mengambil lokasi..."
-                            requestCurrentLocation(context) { result ->
-                                if (result.startsWith("GPS:")) {
-                                    gpsStatus = "GPS didapat. Mencari nama wilayah..."
-                                    resolveLocationLabel(context, result) { label ->
-                                        locationLine = label
-                                        gpsStatus = if (label == result) "Koordinat didapat; nama wilayah tidak tersedia" else "Lokasi wilayah berhasil diperbarui"
-                                    }
-                                } else {
-                                    locationLine = result
-                                    gpsStatus = result
-                                }
-                            }
-                        } else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                    }) { Text("AMBIL GPS") }
-                    Text(gpsStatus, color = Color(0xFFB8BBC3), fontSize = 10.sp, modifier = Modifier.weight(1f))
-                }
-                Text("Ukuran watermark: ${(watermarkScale * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = watermarkScale,
-                    onValueChange = { watermarkScale = it },
-                    valueRange = 0.75f..1.5f
-                )
-                Text("Opasitas: ${(watermarkAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
-                Slider(
-                    value = watermarkAlpha,
-                    onValueChange = { watermarkAlpha = it },
-                    valueRange = 0.25f..1f
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { watermarkColor = Color.White }) { Text("Putih") }
-                    Button(onClick = { watermarkColor = Color(0xFFFFC857) }) { Text("Emas") }
-                    Button(onClick = { watermarkColor = Color(0xFF80D8FF) }) { Text("Biru") }
-                }
-                Button(onClick = { showDate = !showDate }) {
-                    Text(if (showDate) "Sembunyikan tanggal" else "Tampilkan tanggal")
+                        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                        imageCapture = null
+                        activeCamera = null
+                        zoomRatio = 1f
+                    }) { Text("Balik Kamera") }
+                    Button(onClick = { showEditor = !showEditor }) {
+                        Text(if (showEditor) "Tutup Editor" else "Watermark")
+                    }
                 }
             }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            enabled = imageCapture != null,
-            onClick = {
-                val capture = imageCapture ?: return@Button
-                capture.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
-                val stamp = System.currentTimeMillis()
-                val timeLabel = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(stamp))
-                val fileName = "FrameMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(stamp)) + ".jpg"
-                val tempFile = java.io.File(context.cacheDir, "framemark_capture_$stamp.jpg")
-                val tempOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
-                captureStatus = "Mengambil foto..."
-                capture.takePicture(tempOptions, ContextCompat.getMainExecutor(context),
-                    object : ImageCapture.OnImageSavedCallback {
-                        override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                            captureStatus = "Memproses watermark..."
-                            Thread {
-                                var savedUri: android.net.Uri? = null
-                                try {
-                                    val source = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
-                                        ?: throw IllegalStateException("Foto kamera tidak dapat dibaca")
-                                    val exif = androidx.exifinterface.media.ExifInterface(tempFile.absolutePath)
-                                    val orientation = exif.getAttributeInt(
-                                        androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-                                    )
-                                    val rotation = when (orientation) {
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                                        else -> 0f
-                                    }
-                                    val upright = if (rotation != 0f) {
-                                        val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
-                                        android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
-                                            .also { if (it !== source) source.recycle() }
-                                    } else source
-
-                                    val finalBitmap = upright.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
-                                        ?: throw IllegalStateException("Gagal menyiapkan foto")
-                                    upright.recycle()
-                                    val canvas = android.graphics.Canvas(finalBitmap)
-                                    val densityScale = finalBitmap.width / 1080f
-                                    val pad = 22f * densityScale
-                                    val titleSize = 34f * densityScale * watermarkScale
-                                    val bodySize = 21f * densityScale * watermarkScale
-                                    val lines = mutableListOf(
-                                        brand.ifBlank { "FRAMEMARK" },
-                                        caption,
-                                        locationLine
-                                    ).filter { it.isNotBlank() }.toMutableList()
-                                    if (showDate) lines.add(timeLabel)
-
-                                    val titlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                        color = watermarkColor.toArgb()
-                                        textSize = titleSize
-                                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                                        setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
-                                    }
-                                    val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                        color = watermarkColor.toArgb()
-                                        textSize = bodySize
-                                        typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
-                                        setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
-                                    }
-                                    val textWidths = lines.mapIndexed { index, line ->
-                                        (if (index == 0) titlePaint else bodyPaint).measureText(line)
-                                    }
-                                    val blockWidth = (textWidths.maxOrNull() ?: 0f) + pad * 2
-                                    val lineHeights = lines.mapIndexed { index, _ ->
-                                        if (index == 0) titleSize * 1.25f else bodySize * 1.45f
-                                    }
-                                    val blockHeight = lineHeights.sum() + pad * 2
-                                    val left = pad * 1.4f
-                                    val bottom = finalBitmap.height - pad * 1.4f
-                                    val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                        color = android.graphics.Color.argb((150 * watermarkAlpha).toInt(), 10, 11, 13)
-                                    }
-                                    canvas.drawRoundRect(
-                                        left, bottom - blockHeight, left + blockWidth, bottom,
-                                        18f * densityScale, 18f * densityScale, bgPaint
-                                    )
-                                    var baseline = bottom - pad
-                                    lines.forEachIndexed { index, line ->
-                                        val paint = if (index == 0) titlePaint else bodyPaint
-                                        canvas.drawText(line, left + pad, baseline - (lineHeights[index] - paint.textSize) / 2f, paint)
-                                        baseline -= lineHeights[index]
-                                    }
-
-                                    val values = ContentValues().apply {
-                                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                                        put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                                        if (android.os.Build.VERSION.SDK_INT >= 29) {
-                                            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/FrameMark")
-                                            put(MediaStore.Images.Media.IS_PENDING, 1)
-                                        }
-                                    }
-                                    savedUri = context.contentResolver.insert(
-                                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
-                                    ) ?: throw IllegalStateException("Tidak dapat membuat file di galeri")
-                                    context.contentResolver.openOutputStream(savedUri!!)?.use { stream ->
-                                        if (!finalBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, stream)) {
-                                            throw IllegalStateException("Gagal menyimpan JPEG")
-                                        }
-                                    } ?: throw IllegalStateException("Tidak dapat membuka file galeri")
-                                    finalBitmap.recycle()
-                                    if (android.os.Build.VERSION.SDK_INT >= 29) {
-                                        val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
-                                        context.contentResolver.update(savedUri!!, ready, null, null)
-                                    }
-                                    android.os.Handler(context.mainLooper).post {
-                                        captureStatus = "Foto + watermark tersimpan di Pictures/FrameMark"
-                                        Toast.makeText(context, "Foto berhasil disimpan dengan watermark", Toast.LENGTH_LONG).show()
-                                    }
-                                } catch (error: Exception) {
-                                    savedUri?.let { context.contentResolver.delete(it, null, null) }
-                                    android.os.Handler(context.mainLooper).post {
-                                        captureStatus = "Gagal memproses foto: ${error.message ?: "kesalahan"}"
-                                        Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
-                                    }
-                                } finally {
-                                    tempFile.delete()
-                                }
-                            }.start()
-                        }
-                        override fun onError(exception: ImageCaptureException) {
-                            tempFile.delete()
-                            captureStatus = "Gagal mengambil foto: ${exception.message ?: "kesalahan kamera"}"
-                            Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
-                        }
+    
+            Spacer(Modifier.height(12.dp))
+    
+            Box(
+                Modifier.weight(1f).fillMaxWidth()
+                    .background(Color(0xFF202329), RoundedCornerShape(22.dp))
+            ) {
+                NativeCameraPreview(
+                    modifier = Modifier.fillMaxSize(),
+                    lensFacing = lensFacing,
+                    onCameraReady = { camera, capture ->
+                        activeCamera = camera
+                        imageCapture = capture
+                        maxZoomRatio = camera.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+                        zoomRatio = 1f
                     }
                 )
+                Text(
+                    "LIVE",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
+                        .background(Color(0xAA111318), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+                Column(
+                    Modifier.align(Alignment.BottomStart).padding(16.dp)
+                        .alpha(watermarkAlpha)
+                        .background(Color(0x990A0B0D), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        brand.ifBlank { "FRAMEMARK" },
+                        color = watermarkColor,
+                        fontSize = (14 * watermarkScale).sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(caption, color = watermarkColor, fontSize = 10.sp)
+                    Text(locationLine, color = watermarkColor, fontSize = 9.sp)
+                    if (showDate) {
+                        Text(
+                            SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID"))
+                                .format(Date()),
+                            color = watermarkColor,
+                            fontSize = 9.sp
+                        )
+                    }
+                }
             }
-        ) { Text("AMBIL FOTO") }
-        Text(
-            "Watermark akan disatukan ke file JPEG sebelum disimpan ke galeri.",
-            color = Color(0xFF858D99),
-            fontSize = 10.sp
-        )
+    
+            if (activeCamera != null && maxZoomRatio > 1.01f) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("${"%.1f".format(Locale.US, zoomRatio)}×", color = Color.White, fontSize = 12.sp)
+                    Slider(
+                        value = zoomRatio,
+                        onValueChange = { value ->
+                            zoomRatio = value
+                            activeCamera?.cameraControl?.setZoomRatio(value)
+                        },
+                        valueRange = 1f..maxZoomRatio,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = {
+                        zoomRatio = 1f
+                        activeCamera?.cameraControl?.setZoomRatio(1f)
+                    }) { Text("1×") }
+                }
+            }
+    
+            Spacer(Modifier.height(10.dp))
+            Text(captureStatus, color = Color(0xFFB8BBC3), fontSize = 11.sp)
+            Spacer(Modifier.height(10.dp))
+    
+            if (showEditor) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Color(0xFF1B1E24), RoundedCornerShape(18.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("EDITOR WATERMARK", color = Color.White, fontWeight = FontWeight.Bold)
+                        Button(onClick = { showEditor = false }) {
+                            Text("TUTUP ✕")
+                        }
+                    }
+                    OutlinedTextField(
+                        value = brand,
+                        onValueChange = { brand = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Nama brand") },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF80D8FF),
+                            unfocusedLabelColor = Color(0xFFB8BBC3),
+                            cursorColor = Color(0xFF80D8FF),
+                            focusedBorderColor = Color(0xFF80D8FF),
+                            unfocusedBorderColor = Color(0xFF687080),
+                            focusedContainerColor = Color(0xFF242832),
+                            unfocusedContainerColor = Color(0xFF242832)
+                        )
+                    )
+                    OutlinedTextField(
+                        value = caption,
+                        onValueChange = { caption = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Keterangan") },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF80D8FF),
+                            unfocusedLabelColor = Color(0xFFB8BBC3),
+                            cursorColor = Color(0xFF80D8FF),
+                            focusedBorderColor = Color(0xFF80D8FF),
+                            unfocusedBorderColor = Color(0xFF687080),
+                            focusedContainerColor = Color(0xFF242832),
+                            unfocusedContainerColor = Color(0xFF242832)
+                        )
+                    )
+                    OutlinedTextField(
+                        value = locationLine,
+                        onValueChange = { locationLine = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Lokasi GPS (bisa diedit)") },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedLabelColor = Color(0xFF80D8FF),
+                            unfocusedLabelColor = Color(0xFFB8BBC3),
+                            cursorColor = Color(0xFF80D8FF),
+                            focusedBorderColor = Color(0xFF80D8FF),
+                            unfocusedBorderColor = Color(0xFF687080),
+                            focusedContainerColor = Color(0xFF242832),
+                            unfocusedContainerColor = Color(0xFF242832)
+                        )
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = {
+                            val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                            if (fine || coarse) {
+                                gpsStatus = "Mengambil lokasi..."
+                                requestCurrentLocation(context) { result ->
+                                    if (result.startsWith("GPS:")) {
+                                        gpsStatus = "GPS didapat. Mencari nama wilayah..."
+                                        resolveLocationLabel(context, result) { label ->
+                                            locationLine = label
+                                            gpsStatus = if (label == result) "Koordinat didapat; nama wilayah tidak tersedia" else "Lokasi wilayah berhasil diperbarui"
+                                        }
+                                    } else {
+                                        locationLine = result
+                                        gpsStatus = result
+                                    }
+                                }
+                            } else locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                        }) { Text("AMBIL GPS") }
+                        Text(gpsStatus, color = Color(0xFFB8BBC3), fontSize = 10.sp, modifier = Modifier.weight(1f))
+                    }
+                    Text("Ukuran watermark: ${(watermarkScale * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                    Slider(
+                        value = watermarkScale,
+                        onValueChange = { watermarkScale = it },
+                        valueRange = 0.75f..1.5f
+                    )
+                    Text("Opasitas: ${(watermarkAlpha * 100).toInt()}%", color = Color.White, fontSize = 12.sp)
+                    Slider(
+                        value = watermarkAlpha,
+                        onValueChange = { watermarkAlpha = it },
+                        valueRange = 0.25f..1f
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { watermarkColor = Color.White }) { Text("Putih") }
+                        Button(onClick = { watermarkColor = Color(0xFFFFC857) }) { Text("Emas") }
+                        Button(onClick = { watermarkColor = Color(0xFF80D8FF) }) { Text("Biru") }
+                    }
+                    Button(onClick = { showDate = !showDate }) {
+                        Text(if (showDate) "Sembunyikan tanggal" else "Tampilkan tanggal")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+    
+            Button(
+                modifier = Modifier.fillMaxWidth(),
+                enabled = imageCapture != null,
+                onClick = {
+                    val capture = imageCapture ?: return@Button
+                    capture.flashMode = if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+                    val stamp = System.currentTimeMillis()
+                    val timeLabel = SimpleDateFormat("dd MMM yyyy • HH:mm", Locale("id", "ID")).format(Date(stamp))
+                    val fileName = "FrameMark_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(stamp)) + ".jpg"
+                    val tempFile = java.io.File(context.cacheDir, "framemark_capture_$stamp.jpg")
+                    val tempOptions = ImageCapture.OutputFileOptions.Builder(tempFile).build()
+                    captureStatus = "Mengambil foto..."
+                    capture.takePicture(tempOptions, ContextCompat.getMainExecutor(context),
+                        object : ImageCapture.OnImageSavedCallback {
+                            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                                captureStatus = "Memproses watermark..."
+                                Thread {
+                                    var savedUri: android.net.Uri? = null
+                                    try {
+                                        val source = android.graphics.BitmapFactory.decodeFile(tempFile.absolutePath)
+                                            ?: throw IllegalStateException("Foto kamera tidak dapat dibaca")
+                                        val exif = androidx.exifinterface.media.ExifInterface(tempFile.absolutePath)
+                                        val orientation = exif.getAttributeInt(
+                                            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
+                                            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                                        )
+                                        val rotation = when (orientation) {
+                                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                                            androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                                            else -> 0f
+                                        }
+                                        val upright = if (rotation != 0f) {
+                                            val matrix = android.graphics.Matrix().apply { postRotate(rotation) }
+                                            android.graphics.Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+                                                .also { if (it !== source) source.recycle() }
+                                        } else source
+    
+                                        val finalBitmap = upright.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+                                            ?: throw IllegalStateException("Gagal menyiapkan foto")
+                                        upright.recycle()
+                                        val canvas = android.graphics.Canvas(finalBitmap)
+                                        val densityScale = finalBitmap.width / 1080f
+                                        val pad = 22f * densityScale
+                                        val titleSize = 34f * densityScale * watermarkScale
+                                        val bodySize = 21f * densityScale * watermarkScale
+                                        val lines = mutableListOf(
+                                            brand.ifBlank { "FRAMEMARK" },
+                                            caption,
+                                            locationLine
+                                        ).filter { it.isNotBlank() }.toMutableList()
+                                        if (showDate) lines.add(timeLabel)
+    
+                                        val titlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                            color = watermarkColor.toArgb()
+                                            textSize = titleSize
+                                            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
+                                            setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
+                                        }
+                                        val bodyPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                            color = watermarkColor.toArgb()
+                                            textSize = bodySize
+                                            typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
+                                            setShadowLayer(3f * densityScale, 1f * densityScale, 1f * densityScale, android.graphics.Color.BLACK)
+                                        }
+                                        val textWidths = lines.mapIndexed { index, line ->
+                                            (if (index == 0) titlePaint else bodyPaint).measureText(line)
+                                        }
+                                        val blockWidth = (textWidths.maxOrNull() ?: 0f) + pad * 2
+                                        val lineHeights = lines.mapIndexed { index, _ ->
+                                            if (index == 0) titleSize * 1.25f else bodySize * 1.45f
+                                        }
+                                        val blockHeight = lineHeights.sum() + pad * 2
+                                        val left = pad * 1.4f
+                                        val bottom = finalBitmap.height - pad * 1.4f
+                                        val bgPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                                            color = android.graphics.Color.argb((150 * watermarkAlpha).toInt(), 10, 11, 13)
+                                        }
+                                        canvas.drawRoundRect(
+                                            left, bottom - blockHeight, left + blockWidth, bottom,
+                                            18f * densityScale, 18f * densityScale, bgPaint
+                                        )
+                                        var baseline = bottom - pad
+                                        lines.forEachIndexed { index, line ->
+                                            val paint = if (index == 0) titlePaint else bodyPaint
+                                            canvas.drawText(line, left + pad, baseline - (lineHeights[index] - paint.textSize) / 2f, paint)
+                                            baseline -= lineHeights[index]
+                                        }
+    
+                                        val values = ContentValues().apply {
+                                            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                                            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                                            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/FrameMark")
+                                                put(MediaStore.Images.Media.IS_PENDING, 1)
+                                            }
+                                        }
+                                        savedUri = context.contentResolver.insert(
+                                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values
+                                        ) ?: throw IllegalStateException("Tidak dapat membuat file di galeri")
+                                        context.contentResolver.openOutputStream(savedUri!!)?.use { stream ->
+                                            if (!finalBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, stream)) {
+                                                throw IllegalStateException("Gagal menyimpan JPEG")
+                                            }
+                                        } ?: throw IllegalStateException("Tidak dapat membuka file galeri")
+                                        finalBitmap.recycle()
+                                        if (android.os.Build.VERSION.SDK_INT >= 29) {
+                                            val ready = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+                                            context.contentResolver.update(savedUri!!, ready, null, null)
+                                        }
+                                        android.os.Handler(context.mainLooper).post {
+                                            captureStatus = "Foto + watermark tersimpan di Pictures/FrameMark"
+                                            Toast.makeText(context, "Foto berhasil disimpan dengan watermark", Toast.LENGTH_LONG).show()
+                                        }
+                                    } catch (error: Exception) {
+                                        savedUri?.let { context.contentResolver.delete(it, null, null) }
+                                        android.os.Handler(context.mainLooper).post {
+                                            captureStatus = "Gagal memproses foto: ${error.message ?: "kesalahan"}"
+                                            Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
+                                        }
+                                    } finally {
+                                        tempFile.delete()
+                                    }
+                                }.start()
+                            }
+                            override fun onError(exception: ImageCaptureException) {
+                                tempFile.delete()
+                                captureStatus = "Gagal mengambil foto: ${exception.message ?: "kesalahan kamera"}"
+                                Toast.makeText(context, captureStatus, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    )
+                }
+            ) { Text("AMBIL FOTO") }
+            Text(
+                "Watermark akan disatukan ke file JPEG sebelum disimpan ke galeri.",
+                color = Color(0xFF858D99),
+                fontSize = 10.sp
+            )
+        }
     }
 }
 
