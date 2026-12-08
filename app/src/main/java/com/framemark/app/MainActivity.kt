@@ -574,6 +574,123 @@ private fun CameraHome() {
     }
 }
 
+
+private data class FrameMarkPhoto(val uri: Uri, val name: String)
+
+@Composable
+private fun GalleryScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var photos by remember { mutableStateOf<List<FrameMarkPhoto>>(emptyList()) }
+    var selected by remember { mutableStateOf<FrameMarkPhoto?>(null) }
+    var deleteTarget by remember { mutableStateOf<FrameMarkPhoto?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var refresh by remember { mutableStateOf(0) }
+
+    LaunchedEffect(refresh) {
+        loading = true
+        photos = withContext(Dispatchers.IO) {
+            val found = mutableListOf<FrameMarkPhoto>()
+            val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME)
+            context.contentResolver.query(
+                collection, projection,
+                "${MediaStore.Images.Media.RELATIVE_PATH} = ?",
+                arrayOf("Pictures/FrameMark/"),
+                "${MediaStore.Images.Media.DATE_ADDED} DESC"
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getLong(idCol)
+                    found.add(FrameMarkPhoto(Uri.withAppendedPath(collection, id.toString()), cursor.getString(nameCol) ?: "FrameMark.jpg"))
+                }
+            }
+            found
+        }
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize().background(Color(0xFF101114)).padding(16.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Text("GALERI FRAMEMARK", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("${photos.size} foto tersimpan", color = Color(0xFF9299A5), fontSize = 11.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(onClick = { refresh++ }) { Text("Muat ulang") }
+                Button(onClick = onBack) { Text("Kamera") }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Memuat galeri...", color = Color.White) }
+            photos.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Belum ada foto FrameMark", color = Color.White, fontSize = 17.sp)
+                    Text("Foto yang diambil akan muncul di sini.", color = Color(0xFF9299A5), fontSize = 12.sp)
+                }
+            }
+            else -> LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(photos, key = { it.uri.toString() }) { photo ->
+                    Column(
+                        Modifier.background(Color(0xFF202329), RoundedCornerShape(10.dp))
+                            .clickable { selected = photo }.padding(5.dp)
+                    ) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxWidth().height(132.dp),
+                            factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(AndroidColor.DKGRAY) } },
+                            update = { it.setImageURI(photo.uri) }
+                        )
+                        Text(photo.name, color = Color.White, fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(4.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    selected?.let { photo ->
+        Dialog(onDismissRequest = { selected = null }) {
+            Column(Modifier.fillMaxWidth().background(Color(0xFF17191E), RoundedCornerShape(16.dp)).padding(12.dp)) {
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().height(440.dp),
+                    factory = { ctx -> ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(AndroidColor.BLACK) } },
+                    update = { it.setImageURI(photo.uri) }
+                )
+                Text(photo.name, color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Button(onClick = { selected = null; deleteTarget = photo }) { Text("Hapus foto") }
+                    Button(onClick = { selected = null }) { Text("Tutup") }
+                }
+            }
+        }
+    }
+
+    deleteTarget?.let { photo ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Hapus foto?") },
+            text = { Text("Foto ini akan dihapus dari galeri perangkat.") },
+            confirmButton = {
+                Button(onClick = {
+                    deleteTarget = null
+                    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+                        val deleted = runCatching { context.contentResolver.delete(photo.uri, null, null) }.getOrDefault(0)
+                        withContext(Dispatchers.Main) {
+                            if (deleted > 0) refresh++ else Toast.makeText(context, "Foto gagal dihapus", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("Hapus") }
+            },
+            dismissButton = { Button(onClick = { deleteTarget = null }) { Text("Batal") } }
+        )
+    }
+}
+
 private fun resolveLocationLabel(
     context: android.content.Context,
     gpsResult: String,
