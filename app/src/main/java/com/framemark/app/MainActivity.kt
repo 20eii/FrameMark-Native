@@ -1104,12 +1104,15 @@ private fun applyFrameMarkVideoWatermark(
         }
         bitmap
     } catch (error: Exception) {
-        context.contentResolver.delete(sourceUri, null, null)
-        Toast.makeText(context, "Gagal menyiapkan watermark video: ${error.message}", Toast.LENGTH_LONG).show()
+        // Keep the original recording if watermark preparation fails.
+        Toast.makeText(context, "Gagal menyiapkan watermark video; video asli tetap disimpan: ${error.message}", Toast.LENGTH_LONG).show()
         return
     }
 
     val overlaySettings = StaticOverlaySettings.Builder()
+        // Keep the overlay compact and preserve the 1000:260 bitmap aspect ratio.
+        // Without an explicit size, the bitmap can be stretched across the full video frame.
+        .setOverlaySize(0.72f, 0.1872f)
         .setOverlayFrameAnchor(-1f, -1f)
         .setBackgroundFrameAnchor(-0.96f, -0.94f)
         .build()
@@ -1135,11 +1138,14 @@ private fun applyFrameMarkVideoWatermark(
                         MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values
                     ) ?: throw IllegalStateException("Tidak dapat membuat video hasil")
                     try {
-                        context.contentResolver.openInputStream(Uri.fromFile(outputFile))?.use { input ->
+                        if (!outputFile.exists() || outputFile.length() == 0L) {
+                            throw IllegalStateException("File hasil watermark tidak ditemukan")
+                        }
+                        java.io.FileInputStream(outputFile).use { input ->
                             context.contentResolver.openOutputStream(destination)?.use { output ->
                                 input.copyTo(output)
                             } ?: throw IllegalStateException("Tidak dapat menulis video hasil")
-                        } ?: throw IllegalStateException("File hasil watermark tidak ditemukan")
+                        }
                         if (android.os.Build.VERSION.SDK_INT >= 29) {
                             val ready = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
                             context.contentResolver.update(destination, ready, null, null)
