@@ -524,9 +524,14 @@ private fun resolveLocationLabel(
             @Suppress("DEPRECATION")
             val address = geocoder.getFromLocation(latitude, longitude, 1)?.firstOrNull()
             if (address == null) gpsResult else {
-                val village = address.subLocality ?: address.locality
-                val district = address.subAdminArea
-                val regency = address.locality?.takeIf { it != village } ?: address.adminArea
+                // Indonesian Geocoder hierarchy: subLocality = desa/kelurahan,
+                // locality = kecamatan, subAdminArea = kabupaten/kota, adminArea = provinsi.
+                val village = address.subLocality
+                val rawDistrict = address.locality
+                val district = rawDistrict?.let {
+                    if (it.startsWith("Kecamatan ", ignoreCase = true)) it else "Kecamatan $it"
+                }
+                val regency = address.subAdminArea
                 val province = address.adminArea
                 val parts = listOf(village, district, regency, province)
                     .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct()
