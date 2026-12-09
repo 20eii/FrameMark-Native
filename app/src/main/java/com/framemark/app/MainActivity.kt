@@ -83,6 +83,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
@@ -250,6 +251,8 @@ private fun CameraHome() {
 
     var lensFacing by remember { mutableStateOf(CameraSelector.LENS_FACING_BACK) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var nightModeEnabled by remember { mutableStateOf(false) }
+    var panelExpanded by remember { mutableStateOf(false) }
     var gridEnabled by remember { mutableStateOf(true) }
     LaunchedEffect(activeCamera, cameraMode, flashEnabled) {
         // Use the torch continuously for video; still photos use ImageCapture flash mode.
@@ -276,15 +279,6 @@ private fun CameraHome() {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().background(Color(0xFF08090B))
         ) {
-            // V3.7: the header is intentionally minimal; camera tools live in the control area.
-            Row(
-                Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 18.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("FRAME", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-                Text("MARK", color = Color(0xFFF6C331), fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
-            }
-
             Box(
                 Modifier.weight(1f).fillMaxWidth()
                     .background(Color(0xFF17191D))
@@ -312,23 +306,20 @@ private fun CameraHome() {
                     }
                 }
                 Row(
-                    Modifier.align(Alignment.TopStart).padding(15.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.align(Alignment.TopCenter).padding(top = 14.dp)
+                        .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x552A2D33), Color(0x3320242A))), RoundedCornerShape(28.dp))
+                        .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(28.dp))
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "LIVE CAMERA",
-                        color = Color.White,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.background(Color(0x8808090B), CircleShape).padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
-                    Text(
-                        SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date()),
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        modifier = Modifier.background(Color(0x8808090B), CircleShape).padding(horizontal = 10.dp, vertical = 7.dp)
-                    )
+                    CameraToolButton(if (flashEnabled) "⚡" else "ϟ̸", "Flash", selected = flashEnabled) { flashEnabled = !flashEnabled }
+                    CameraToolButton(if (nightModeEnabled) "☾" else "☽", "Mode malam", selected = nightModeEnabled) {
+                        nightModeEnabled = !nightModeEnabled
+                        val exposure = activeCamera?.cameraInfo?.exposureState
+                        val target = if (nightModeEnabled) exposure?.exposureCompensationRange?.upper ?: 0 else 0
+                        activeCamera?.cameraControl?.setExposureCompensationIndex(target)
+                    }
                 }
                 Column(
                     Modifier.align(Alignment.BottomStart).padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
@@ -353,57 +344,6 @@ private fun CameraHome() {
                     Text(caption, color = watermarkColor, fontSize = 10.sp)
                     Text(locationLine, color = watermarkColor, fontSize = 9.sp)
                 }
-            }
-
-            // V3.7 zoom control: one centered glass capsule, tap cycles native camera presets.
-            Row(
-                Modifier.fillMaxWidth().height(58.dp).background(Color(0xFF090A0C)),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Box(
-                    Modifier
-                        .background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(Color(0x44FFFFFF), Color(0x18FFFFFF))
-                            ),
-                            RoundedCornerShape(24.dp)
-                        )
-                        .clickable {
-                            val presets = listOf(1f, 2f, 3f).filter { it <= maxZoomRatio + 0.01f }
-                            val current = presets.indexOfFirst { kotlin.math.abs(it - zoomRatio) < 0.12f }
-                            val next = presets[(current + 1).coerceAtLeast(0) % presets.size]
-                            zoomRatio = next
-                            activeCamera?.cameraControl?.setZoomRatio(next)
-                        }
-                        .padding(horizontal = 20.dp, vertical = 10.dp)
-                ) {
-                    Text(
-                        "${"%.1f".format(Locale.US, zoomRatio)}×  ⌄",
-                        color = Color(0xFFF6C331),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                }
-            }
-
-            // Secondary native tools remain available without crowding the prototype's wordmark header.
-            Row(
-                Modifier.fillMaxWidth().background(Color(0xFF090A0C)).padding(horizontal = 16.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CameraToolButton("▧", "Buka galeri", onClick = { showGallery = true })
-                CameraToolButton(if (flashEnabled) "⚡" else "ϟ", "Flash", selected = flashEnabled, onClick = { flashEnabled = !flashEnabled })
-                CameraToolButton("▦", "Grid", selected = gridEnabled, onClick = { gridEnabled = !gridEnabled })
-                CameraToolButton("⟳", "Balik kamera", onClick = {
-                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-                    imageCapture = null
-                    videoCapture = null
-                    activeCamera = null
-                    zoomRatio = 1f
-                })
-                CameraToolButton("✧", "Watermark", selected = showEditor, onClick = { showEditor = !showEditor })
             }
 
             if (captureStatus != "Kamera siap") {
@@ -532,48 +472,10 @@ private fun CameraHome() {
                 Spacer(Modifier.height(8.dp))
             }
     
-            // Liquid-glass segmented PHOTO / VIDEO selector from the HTML prototype.
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Row(
-                    Modifier
-                        .background(Color(0x22FFFFFF), RoundedCornerShape(30.dp))
-                        .padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("FOTO", "VIDEO").forEach { mode ->
-                        val selected = cameraMode == mode
-                        Box(
-                            Modifier
-                                .background(
-                                    if (selected) androidx.compose.ui.graphics.Brush.linearGradient(
-                                        listOf(Color(0x55FFFFFF), Color(0x22FFFFFF))
-                                    ) else androidx.compose.ui.graphics.Brush.linearGradient(
-                                        listOf(Color.Transparent, Color.Transparent)
-                                    ),
-                                    RoundedCornerShape(25.dp)
-                                )
-                                .clickable(enabled = activeRecording == null) { cameraMode = mode }
-                                .padding(horizontal = 26.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                mode,
-                                color = if (selected) Color(0xFFF6C331) else Color(0xFFC5C6CA),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                        }
-                    }
-                }
-            }
-
             if (cameraMode == "FOTO") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Button(
-                modifier = Modifier.size(68.dp).clip(CircleShape),
+                modifier = Modifier.size(68.dp).clip(CircleShape).border(4.dp, Color(0xFFB8BBC3), CircleShape),
                 shape = CircleShape,
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(
                     containerColor = Color.White,
@@ -714,14 +616,20 @@ private fun CameraHome() {
                     )
                 }
             ) { Text("●", fontSize = 25.sp) }
+            CameraToolButton("⠿", "Menu kamera", selected = panelExpanded) { panelExpanded = !panelExpanded }
+            }
             Text(
                 "Watermark akan disatukan ke file JPEG sebelum disimpan ke galeri.",
                 color = Color(0xFF858D99),
                 fontSize = 10.sp
             )
             } else {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Button(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.size(68.dp).clip(CircleShape).border(4.dp, Color(0xFFB8BBC3), CircleShape),
+                    shape = CircleShape,
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFE53945), contentColor = Color.White, disabledContainerColor = Color(0xFF6A3438), disabledContentColor = Color.White),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
                     enabled = videoCapture != null,
                     onClick = {
                         if (activeRecording != null) {
@@ -744,12 +652,63 @@ private fun CameraHome() {
                             }
                         }
                     }
-                ) { Text(if (activeRecording != null) "■ STOP VIDEO" else "● MULAI REKAM") }
+                ) { Text(if (activeRecording != null) "■" else "●", fontSize = 25.sp) }
+                CameraToolButton("⠿", "Menu kamera", selected = panelExpanded) { panelExpanded = !panelExpanded }
+                }
                 Text(
                     "Video disimpan ke Movies/FrameMark. Watermark permanen diproses otomatis setelah rekaman selesai.",
                     color = Color(0xFF858D99),
                     fontSize = 10.sp
                 )
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp)
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x663B414B), Color(0x33212630), Color(0x55383D46))), RoundedCornerShape(34.dp))
+                    .border(1.dp, Color(0x55FFFFFF), RoundedCornerShape(34.dp))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
+            ) {
+                CameraToolButton("▧", "Galeri", onClick = { showGallery = true })
+                Row(Modifier.weight(1f).padding(horizontal = 5.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    listOf("VIDEO", "FOTO").forEach { mode ->
+                        val selected = cameraMode == mode
+                        Box(
+                            Modifier.background(
+                                if (selected) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFE07A), Color(0xFFD9A928), Color(0xFFFFD45C)))
+                                else androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x11FFFFFF), Color(0x08FFFFFF))), RoundedCornerShape(24.dp)
+                            ).border(1.dp, if (selected) Color(0x88FFF0B0) else Color(0x22FFFFFF), RoundedCornerShape(24.dp))
+                                .clickable(enabled = activeRecording == null) { cameraMode = mode }
+                                .padding(horizontal = 15.dp, vertical = 10.dp), contentAlignment = Alignment.Center
+                        ) { Text(mode, color = if (selected) Color(0xFF262016) else Color(0xFFE3E5E9), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.7.sp) }
+                    }
+                }
+                CameraToolButton("⟳", "Alih kamera", onClick = {
+                    lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+                    imageCapture = null; videoCapture = null; activeCamera = null; zoomRatio = 1f
+                })
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 5.dp)
+                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0x332D333D), Color(0x553C424C), Color(0x33252A32))), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                    .border(1.dp, Color(0x44FFFFFF), RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
+                    .clickable { panelExpanded = !panelExpanded }.padding(horizontal = 16.dp, vertical = 9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(Modifier.width(48.dp).height(5.dp).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFDDE2E9), Color(0x88AEB6C2), Color(0xFFE8ECF2))), RoundedCornerShape(8.dp)))
+                if (panelExpanded) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                        CameraToolButton("▦", "Grid", selected = gridEnabled) { gridEnabled = !gridEnabled }
+                        CameraToolButton("✧", "Watermark", selected = showEditor) { showEditor = !showEditor }
+                        CameraToolButton("＋", "Zoom", onClick = {
+                            val presets = listOf(1f, 2f, 3f).filter { it <= maxZoomRatio + 0.01f }
+                            val current = presets.indexOfFirst { kotlin.math.abs(it - zoomRatio) < 0.12f }
+                            val next = presets[(current + 1).coerceAtLeast(0) % presets.size]
+                            zoomRatio = next; activeCamera?.cameraControl?.setZoomRatio(next)
+                        })
+                    }
+                    Text("PENGATURAN KAMERA", color = Color(0xFFCDD2DA), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 7.dp))
+                }
             }
         }
     }
