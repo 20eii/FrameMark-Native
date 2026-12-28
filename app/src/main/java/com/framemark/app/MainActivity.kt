@@ -1177,56 +1177,48 @@ private fun NativeCameraPreview(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val cameraProviderFuture = remember { ProcessCameraProvider.getInstance(context) }
+    var activeSession by remember(lensFacing, lifecycleOwner) {
+        mutableStateOf<CameraXSession?>(null)
+    }
 
-    // Force a fresh PreviewView and CameraX binding whenever the selected lens changes.
-    key(lensFacing) {
+    key(lensFacing, lifecycleOwner) {
         AndroidView(
             modifier = modifier,
             factory = { viewContext ->
                 PreviewView(viewContext).apply {
                     scaleType = PreviewView.ScaleType.FILL_CENTER
                     implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    val previewView = this
-                    cameraProviderFuture.addListener({
-                        val provider = cameraProviderFuture.get()
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = previewView.surfaceProvider
-                        }
-                        val capture = ImageCapture.Builder()
-                            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                            .build()
-                        val recorder = Recorder.Builder()
-                            .setQualitySelector(QualitySelector.from(Quality.HD))
-                            .build()
-                        val video = VideoCapture.withOutput(recorder)
-                        try {
-                            provider.unbindAll()
-                            val camera = provider.bindToLifecycle(
-                                lifecycleOwner,
-                                CameraSelector.Builder().requireLensFacing(lensFacing).build(),
-                                preview,
-                                capture,
-                                video
-                            )
+
+                    CameraXSession(
+                        context = context,
+                        lifecycleOwner = lifecycleOwner,
+                        previewView = this,
+                        lensFacing = lensFacing,
+                        onReady = { camera, capture, video ->
                             onCameraReady(camera, capture, video)
-                        } catch (exception: Exception) {
+                        },
+                        onError = { error ->
                             Toast.makeText(
                                 context,
-                                "Kamera tidak dapat dijalankan: ${exception.message}",
+                                "Kamera tidak dapat dijalankan: ${error.message}",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
-                    }, ContextCompat.getMainExecutor(context))
+                    ).also { session ->
+                        activeSession = session
+                        session.bind()
+                    }
                 }
             }
         )
     }
-    DisposableEffect(lifecycleOwner) {
-        onDispose { }
+
+    DisposableEffect(activeSession) {
+        onDispose {
+            activeSession?.close()
+        }
     }
 }
-
 
 private fun startFrameMarkRecording(
     context: Context,
